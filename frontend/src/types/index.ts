@@ -1,0 +1,138 @@
+export interface Coordinates {
+  lat: float;
+  lng: float;
+}
+
+export type float = number;
+
+export interface SurroundingStop {
+  id: string;
+  name: string;
+  mode: 'metro' | 'bus' | 'train' | 'ferry' | 'tram' | 'auto' | 'walking';
+  distance_meters: number;
+  walking_min: number;
+  description?: string;
+}
+
+export interface AccessibilityInfo {
+  wheelchair_accessible: boolean;
+  tactile_paths: boolean;
+  elevator_present: boolean;
+  escalators: boolean;
+  crowd_index: 'Low' | 'Moderate' | 'High' | 'Severe';
+  data_confidence: 'VERIFIED' | 'ESTIMATED' | 'SIMULATED';
+}
+
+export interface LocationItem {
+  id: string;
+  name: string;
+  category: string;
+  coordinates: Coordinates;
+  zone: string;
+  description: string;
+  available_modes: string[];
+  nearby_landmarks: string[];
+  surrounding_stops: SurroundingStop[];
+  accessibility: AccessibilityInfo;
+  data_status: 'VERIFIED' | 'ESTIMATED' | 'SIMULATED';
+}
+
+export interface TransitLeg {
+  leg_id: string;
+  mode: 'metro' | 'bus' | 'train' | 'ferry' | 'tram' | 'auto' | 'walking';
+  line_name: string;
+  from_stop: string;
+  to_stop: string;
+  from_coordinates: Coordinates;
+  to_coordinates: Coordinates;
+  duration_minutes: number;
+  fare_inr: number;
+  walking_meters: number;
+  instructions: string;
+  intermediate_stops: string[];
+  schedule_frequency_min: number;
+  crowd_status: string;
+  status_label: 'VERIFIED' | 'ESTIMATED' | 'SIMULATED';
+}
+
+export interface JourneyOption {
+  route_id: string;
+  title: string;
+  summary: string;
+  primary_modes: string[];
+  total_duration_minutes: number;
+  total_fare_inr: number;
+  total_walking_meters: number;
+  total_transfers: number;
+  jis_score: number;
+  rank: number;
+  is_recommended: boolean;
+  recommendation_reason: string;
+  advantages: string[];
+  disadvantages: string[];
+  sacrifices: string;
+  legs: TransitLeg[];
+  corridor_type: string;
+  environmental_impact: string;
+  data_confidence: string;
+}
+
+export interface PlanJourneyResponse {
+  origin: LocationItem;
+  destination: LocationItem;
+  preference_applied: string;
+  total_options_found: number;
+  recommended_route_id: string;
+  executive_explanation: string;
+  options: JourneyOption[];
+  nearby_origin_feeder: SurroundingStop[];
+  nearby_destination_feeder: SurroundingStop[];
+  timestamp: string;
+}
+
+export interface CorridorMetric {
+  corridor_name: string;
+  origin_zone: string;
+  destination_zone: string;
+  daily_commuters_est: number;
+  avg_travel_time_min: number;
+  avg_transfers: number;
+  bottleneck_score: number;
+  primary_challenge: string;
+  recommended_intervention: string;
+}
+
+export interface MobilityInsightsResponse {
+  summary: string;
+  total_monitored_corridors: number;
+  busiest_peak_hours: string;
+  corridor_metrics: CorridorMetric[];
+  hourly_demand_trend: Array<{
+    hour: string;
+    ridership_index: number;
+    congestion_pct: number;
+    active_fleet_pct: number;
+  }>;
+  modal_share: Array<{
+    mode: string;
+    share_pct: number;
+    growth_yoy: string;
+    fill: string;
+  }>;
+  transfer_friction_data: Array<{
+    corridor: string;
+    avg_transfers: number;
+    avg_wait_min: number;
+    friction_score: number;
+  }>;
+  identified_gaps: Array<{
+    id: string;
+    severity: 'CRITICAL' | 'HIGH' | 'MODERATE';
+    zone: string;
+    title: string;
+    metric: string;
+    impact: string;
+    solution: string;
+  }>;
+  disclaimer: string;
+}
