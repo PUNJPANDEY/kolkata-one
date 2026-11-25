@@ -1,111 +1,182 @@
-# KOLKATA ONE • Urban Mobility Intelligence Platform
-### TEAM AKYA | ONE CITY. CONNECTED MOVEMENT.
+# KOLKATA ONE — Urban Multimodal Mobility & Navigation Platform
 
-> **Ideathon MVP Demonstration Corridor:** Howrah Railway Station ↔ Sector V, Salt Lake  
-> **Expandable Coverage:** Howrah, Riverfront Hooghly Ghats, Central Kolkata, Salt Lake IT Corridors, North & South gateways.
-
----
-
-## 1. Project Overview
-
-**KOLKATA ONE** is an AI-powered multimodal urban transit intelligence platform designed specifically for Kolkata's complex transportation fabric. Rather than operating as a simple point-to-point mileage calculator, KOLKATA ONE connects:
-
-- **Subterranean Rapid Rail:** Green Line East-West Metro (featuring India's first underwater river tunnel traversing the Hooghly in 45 seconds) & Blue Line North-South Metro.
-- **Hooghly River Passenger Waterways:** Ferries between Howrah Ghat, Fairlie Place Ghat, and Babu Ghat.
-- **Suburban Railway Network:** Eastern Railway EMU local trains connecting Sealdah, Bidhannagar Road, and Dum Dum.
-- **Surface Public Bus Corridors:** CSTC & WBTC non-AC budget routes and premium air-conditioned Volvo fleets (V-1, S-12, 215A).
-- **Heritage Zero-Emission Electric Trams:** Route 24/25 traversing historic College Street Boi Para.
-- **Last-Mile Feeder Networks:** 4-seater shared autos from Bidhannagar/Ultadanga and electric e-rickshaws (totos) across Sector V.
-- **Pedestrian Walking Corridors:** Covered riverfront walks and subway concourse links.
+> **Team AKYA | One City. Connected Movement.**  
+> A modern, dynamic urban mobility platform built with Kolkata’s distinctive transit fabric — combining **Metro Rail (Green & Blue)**, **Hooghly River Ferries**, **Suburban EMU Rail**, **WBTC & City Buses**, **Yellow Taxis**, **Shared Autorickshaws / Totos**, **Heritage Electric Trams**, and **Pedestrian Corridors**.
 
 ---
 
-## 2. Team AKYA & Development Ownership
+## 1. What Is Kolkata One?
 
-Developed collaboratively using **Google Antigravity**:
+Kolkata One is not a generic map clone. It is a Kolkata-focused multimodal urban mobility platform that unifies public transit infrastructure, open global geocoding, real street geometry, multi-criteria **Journey Intelligence Scoring (JIS)**, and a live **Floating Navigation HUD** with dynamic distance countdown.
 
-1. **Person 1 (Frontend & UI/UX Design):**
-   - React + Vite + TypeScript + Tailwind CSS.
-   - Interactive Leaflet spatial mapping with multimodal polyline color-coding.
-   - Responsive sidebar, navigation system, and modal itinerary breakdown.
-2. **Person 2 (FastAPI Backend & Transit Data Integration):**
-   - FastAPI REST API with Pydantic schemas.
-   - Multimodal graph search engine and surrounding feeder discovery.
-   - Comprehensive location dataset covering verified Kolkata coordinates.
-3. **Person 3 (Journey Intelligence Scoring & Mobility Analytics):**
-   - Multi-criteria Journey Intelligence Score (JIS) engine.
-   - Explainable AI recommendation narratives (advantages, trade-offs, sacrifices).
-   - City-level Mobility Gap Intelligence dashboard with Recharts.
+Users are **never locked into a static dropdown of landmarks**. You can search any city, neighbourhood, street, institution, address, or raw `latitude, longitude` coordinates (e.g., *Shyambazar, Kolkata*, *Manicktala*, *Techno India University*, *Victoria Memorial*, *New Town*, or destinations anywhere outside Kolkata).
 
 ---
 
-## 3. Technology Stack
+## 2. Project Structure
 
-- **Frontend:** React 19, Vite, TypeScript, Tailwind CSS v4, Lucide React icons, Recharts, Leaflet.
-- **Backend:** Python 3.13, FastAPI, Pydantic v2, Uvicorn, Starlette CORS.
-- **Algorithms:** Multimodal graph pathfinding, normalized multi-criteria Journey Intelligence Scoring (JIS).
+```text
+kolkata-one/
+├── backend/
+│   ├── main.py                     # FastAPI application, CORS, /api/geocode & /api/journeys/plan
+│   ├── requirements.txt            # FastAPI, Uvicorn, Pydantic
+│   ├── data/
+│   │   ├── locations.py            # 18 verified Kolkata transit hubs + accessibility & feeders
+│   │   └── network.py              # Metro, Bus, Rail, Ferry, Tram, Auto & walking links
+│   ├── models/
+│   │   └── schemas.py              # Pydantic v2 request/response schemas (DynamicPointInput, TransitLeg)
+│   ├── services/
+│   │   ├── graph_engine.py         # Dijkstra multimodal solver + dynamic hub-snapping + Haversine
+│   │   ├── jis_scorer.py           # Outlier-resistant Journey Intelligence Score (JIS) engine
+│   │   └── mobility_insights.py    # Corridor demand, modal split & bottleneck analytics
+│   └── tests/
+│       └── test_api.py             # Unit & integration tests (hubs, Dijkstra, dynamic coords, errors)
+├── frontend/
+│   ├── index.html
+│   ├── package.json                # React 19, Vite 8, Tailwind CSS v4, Leaflet, Recharts, Lucide
+│   ├── public/
+│   │   └── favicon.svg             # Custom Kolkata One brand mark
+│   └── src/
+│       ├── App.tsx                 # Main workspace shell & cross-page dynamic PlacePoint routing
+│       ├── index.css               # Plus Jakarta Sans typography, theme tokens & Leaflet integration
+│       ├── data/
+│       │   ├── kolkataHubs.json    # Verified Kolkata transit hubs synced with backend
+│       │   └── transitNetwork.json # Client-side multimodal graph data for static deployments
+│       ├── services/
+│       │   ├── locationService.ts  # Hybrid search: coordinate parser + hubs + OSM Photon/Nominatim + GPS
+│       │   ├── routingService.ts   # Backend API + Dijkstra hub-snapping + OSRM street/foot routing
+│       │   ├── routeProgress.ts    # Polyline flattening, orthogonal GPS projection & HUD distance math
+│       │   ├── transportModes.ts   # Modular 8-mode registry & data reliability labels
+│       │   └── api.ts              # Hubs & Mobility Insights API client with graceful fallback
+│       ├── components/
+│       │   ├── LocationSearchInput.tsx  # Autocomplete, GPS button, map picker toggle, clear & errors
+│       │   ├── FloatingNavigationHUD.tsx # Compact live/preview navigation HUD with dynamic distance
+│       │   ├── MapComponent.tsx         # Interactive Leaflet map, detailed OSRM polylines & map picking
+│       │   ├── JourneyCard.tsx          # Ranked multimodal card with JIS score & Start Navigation
+│       │   ├── JourneyDetailsModal.tsx  # Step-by-step itinerary drawer & intermediate stops
+│       │   ├── RecommendationBanner.tsx # Explainable AI rationale, trade-offs & sacrifices
+│       │   ├── SurroundingStopsCard.tsx # Nearby verified feeder hubs & walking links
+│       │   ├── StatusBulletin.tsx       # Corridor operational bulletin
+│       │   ├── ModeIcon.tsx             # Unified mode icon component
+│       │   ├── Navbar.tsx               # Responsive header & Data Transparency popover
+│       │   └── Sidebar.tsx              # Responsive desktop/mobile navigation drawer
+│       └── pages/
+│           ├── LandingPage.tsx          # Platform overview & multimodal showcase
+│           ├── DashboardPage.tsx        # Mobility Hub with quick corridors & open planner launch
+│           ├── JourneyPlannerPage.tsx   # Dynamic search, mode filter, JIS preferences, map & HUD
+│           ├── ExploreLocationsPage.tsx # Verified hub directory + live OSM place search
+│           ├── MyJourneysPage.tsx       # Custom saved commutes using dynamic LocationSearchInput
+│           ├── MobilityInsightsPage.tsx # Interactive Recharts corridor demand & bottleneck analytics
+│           └── AboutPage.tsx            # System architecture, JIS math & data honesty policy
+└── README.md
+```
 
 ---
 
-## 4. Journey Intelligence Score (JIS) Formula & Weights
+## 3. Installation & Development Setup
 
-The JIS algorithm computes a normalized score out of 100 based on the commuter's selected preference:
+### Prerequisites
+- **Node.js** `18+` (with `npm`)
+- **Python** `3.10+` (with `pip`)
 
-$$\text{JIS} = 35.0 + 63.0 \times \sum (w_i \cdot \text{NormalizedMetric}_i)$$
-
-| User Preference | Travel Time ($w_{\text{time}}$) | Fare ($w_{\text{cost}}$) | Walking Distance ($w_{\text{walk}}$) | Vehicle Transfers ($w_{\text{trans}}$) |
-|---|---|---|---|---|
-| **Fastest** | **50%** | 15% | 15% | 20% |
-| **Cheapest** | 15% | **50%** | 15% | 20% |
-| **Least Walking** | 15% | 15% | **50%** | 20% |
-| **Fewest Transfers** | 20% | 15% | 15% | **50%** |
-| **Best Overall** | **30%** | **25%** | **20%** | **25%** |
-
-### Dynamic Explainability:
-When a user chooses **Fastest**, the system selects the **Direct Green Line Metro (28 min, ₹20, JIS 95.2)** and explains the speed advantage.  
-When switching to **Cheapest**, the system selects the **Direct WBTC City Bus (₹15, 62 min, JIS 91.7)** and explains the ₹5 saving at the cost of 35 additional minutes in traffic.
-
----
-
-## 5. Quick Start Instructions
-
-### A. Run Backend (FastAPI):
+### A. Backend Setup (FastAPI)
 ```bash
 cd backend
+pip install -r requirements.txt
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
-API Documentation (Swagger UI): `http://127.0.0.1:8000/docs`
+- API root / Swagger Docs: `http://127.0.0.1:8000/docs`
+- Health check: `http://127.0.0.1:8000/api/health`
 
-### B. Run Frontend (React + Vite):
+### B. Frontend Setup (React + Vite)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Web Application: `http://localhost:5173`
+- Web app URL: `http://localhost:5173`
+- Vite automatically proxies `/api/*` requests to `http://127.0.0.1:8000` (configured in `frontend/vite.config.ts`).
+- Even if the FastAPI backend is stopped (such as static-only hosting), the frontend automatically runs its client-side Dijkstra hub graph + OpenStreetMap Photon/Nominatim geocoding + OSRM routing without failing.
 
-### C. Run Backend Automated Test Suite:
+### C. Build & Static Preview
+```bash
+cd frontend
+npm run lint
+npm run build
+npm run preview
+```
+Production static assets are emitted to `frontend/dist/`. Deployment targets (such as Netlify via `netlify.toml`) serve `frontend/dist` with SPA fallback redirects.
+
+---
+
+## 4. API & External Services Configuration
+
+**Zero paid APIs or private API keys are required.** All geocoding and street-routing providers used are open, public OpenStreetMap services:
+
+| Service | Usage | Auth / Key Required |
+|---|---|---|
+| **FastAPI Local Backend** (`/api/*`) | Verified Kolkata hubs, Dijkstra multimodal planner, JIS scoring, insights | None |
+| **Photon by Komoot** (`https://photon.komoot.io/api/`) | Search-as-you-type autocomplete & reverse geocoding (biased to Kolkata) | None |
+| **OSM Nominatim** (`https://nominatim.openstreetmap.org/search`) | Fallback address geocoder when Photon returns empty or times out | None |
+| **OSRM Public Router** (`https://router.project-osrm.org/route/v1/`) | Real street/foot geometry (`geojson`), turn-by-turn steps, real road distances | None |
+| **OpenStreetMap Tiles** (`https://tile.openstreetmap.org`) | Interactive Leaflet base map tiles | None |
+
+---
+
+## 5. How to Use Core Features
+
+### Entering Any Location
+In **Plan & Navigate** (or **Explore Locations** / **Saved Routes**):
+1. **Type any location**: Enter neighbourhoods, streets, universities, landmarks, or cities anywhere (e.g., `"Shyambazar, Kolkata"`, `"Techno India University"`, `"Victoria Memorial"`, `"New Town"`).
+2. **Enter raw coordinates**: Type `"22.5726, 88.3639"` and press `Enter` or select it from suggestions.
+3. **Use current GPS location**: Click the crosshair/locate icon (`LocateFixed`) next to the input. If GPS permission is denied, an inline message explains why and you can continue typing manually.
+4. **Pick directly on map**: Click the target crosshair button (`Crosshair`) next to Origin or Destination, then tap anywhere on the Leaflet map to pin and reverse-geocode that exact spot.
+
+### Generating Dynamic Routes
+1. Select both an **Origin** and **Destination** (click **Swap** anytime to reverse them).
+2. Optionally filter **Transport Modes** (`Metro`, `Bus`, `Taxi`, `Auto`, `Tram`, `Rail`, `Ferry`, `Walk`) or pick a **JIS Priority** (`Best Overall`, `Fastest`, `Cheapest`, `Fewest Transfers`, `Least Walking`).
+3. Click **FIND ROUTES** to compare ranked multimodal options, inspect step-by-step legs, view nearby feeder stops, and inspect the interactive polyline map.
+
+### Using the Floating Navigation HUD
+1. On any route card, in the Top Pick banner, or inside the Itinerary Modal, click **Start Navigation**.
+2. A compact **Floating Navigation HUD** anchors cleanly without blocking the map:
+   - Displays the **next direction / maneuver**, **destination name**, **remaining distance**, **remaining ETA**, and **route progress bar**.
+   - **Preview Mode**: Advances smoothly along the route (with Play/Pause, Replay, and interactive progress scrubber) so you can step through turns and watch the remaining distance count down dynamically.
+   - **Live GPS Mode**: Uses `navigator.geolocation.watchPosition` to orthogonally project your live coordinates onto the route polyline and update remaining distance in real time.
+
+---
+
+## 6. Running Tests
+
+### Backend Unit & Integration Tests
 ```bash
 cd backend
 python tests/test_api.py
-python test_corridors.py
+```
+Covers hub validation, location search, multi-corridor routing, JIS `Fastest` vs `Cheapest` invariant, Dijkstra cross-network routing, arbitrary dynamic coordinates routing, and invalid identical origin/destination `400` handling.
+
+### Frontend Lint & Build Check
+```bash
+cd frontend
+npm run lint
+npm run build
 ```
 
 ---
 
-## 6. Supported API Endpoints
+## 7. Known Limitations & Data Honesty Policy
 
-- `GET /api/health` — Platform health check and active nodes count.
-- `GET /api/locations` — Full list of supported Kolkata transit hubs.
-- `GET /api/locations/search?q={query}` — Search locations by name, landmark or mode.
-- `POST /api/journeys/plan` — Plan multimodal journey with JIS scoring.
-- `GET /api/mobility-insights` — Citywide mobility diagnostics and bottleneck data.
-- `GET /api/network-graph` — Network nodes and edges for spatial visualization.
+Kolkata One strictly separates factual data from estimates:
+- **Verified**: Kolkata Metro/Suburban/Ferry station coordinates, published metro & ferry tariffs, OpenStreetMap street/footpath geometries via OSRM, and OSM geocoded coordinates.
+- **Estimated**: Surface road travel durations (Bus, Yellow Taxi, Shared Auto), congestion delays, and metered taxi / shared auto fares.
+- **Simulated / Unavailable Live**: Municipal real-time vehicle GPS feeds (live bus, tram, metro rake locations, or cab surge availability) are **unavailable** and never fabricated; Mobility Insights hourly curves use demonstration demand datasets. Public OSM endpoints (Photon/Nominatim/OSRM) are subject to internet connectivity and fair-use rate limits.
 
 ---
 
-## 7. Data Integrity Policy
+## 8. Troubleshooting Common Errors
 
-- **VERIFIED:** Real Kolkata station coordinates, Green & Blue Line metro routes, ferry piers, and official fares.
-- **ESTIMATED:** Road traffic delays and shared auto queuing times.
-- **SIMULATED:** Aggregated 24-hour passenger demand curves for ideathon presentation.
+- **Frontend loads without backend routes / Python not running**: Make sure `uvicorn main:app --host 127.0.0.1 --port 8000` is running for the full FastAPI backend. If running frontend-only, the built-in client Dijkstra + OSRM fallback still computes routes automatically.
+- **"Geolocation permission was denied"**: Browser location access was blocked. Either allow location permission in your browser site settings or simply type an address / pick on the map.
+- **"No matching places found"**: Check spelling or include the city/state (e.g., `"Shyambazar, Kolkata"`), enter `lat, lng` coordinates directly, or use **Pick on Map**.
+- **"No drivable road or Kolkata transit route could be found"**: Selected points may be separated by ocean/unbridged terrain with no valid OSRM driving/walking path, or identical (< 40 m apart).
+- **Port 5173 or 8000 already in use**: Stop any existing Vite/Uvicorn processes or run `uvicorn` / `vite` on a free port (updating `vite.config.ts` proxy target if backend port changes).

@@ -74,11 +74,13 @@ class JISScoringEngine:
         scored_list = []
 
         for j in raw_journeys:
-            # Normalization helper: Lower is better (0 = worst, 1 = best in category)
-            # When min == max (all options identical on a metric), set component to 1.0
+            # Outlier-resistant ratio normalization for cost/time (lower is better: 1.0 = best)
+            # Prevents a high-fare taxi outlier from compressing ₹15 vs ₹20 transit comparisons.
             def normalize_cost_metric(val: float, v_min: float, v_max: float) -> float:
                 if v_max == v_min:
                     return 1.0
+                if v_min > 0 and val > 0:
+                    return max(0.0, min(1.0, v_min / val))
                 return 1.0 - ((val - v_min) / (v_max - v_min))
 
             norm_time = normalize_cost_metric(j["total_duration_minutes"], min_dur, max_dur)
@@ -124,6 +126,9 @@ class JISScoringEngine:
                 is_winner=is_winner
             )
 
+            leg_dist_sum = sum(getattr(l, "distance_meters", 0) or 0 for l in d["legs"])
+            total_distance_m = d.get("total_distance_meters") or leg_dist_sum
+
             opt = JourneyOption(
                 route_id=d["route_id"],
                 title=d["title"],
@@ -131,7 +136,9 @@ class JISScoringEngine:
                 primary_modes=d["primary_modes"],
                 total_duration_minutes=d["total_duration_minutes"],
                 total_fare_inr=d["total_fare_inr"],
+                fare_details=d.get("fare_details"),
                 total_walking_meters=d["total_walking_meters"],
+                total_distance_meters=total_distance_m,
                 total_transfers=d["total_transfers"],
                 jis_score=item["score"],
                 rank=rank_idx,

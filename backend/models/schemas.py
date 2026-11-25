@@ -51,17 +51,57 @@ class JourneyPreference(str):
     BEST_OVERALL = "Best Overall"
 
 
+class DynamicPointInput(BaseModel):
+    id: Optional[str] = None
+    name: str
+    coordinates: Coordinates
+    zone: Optional[str] = "Kolkata Metropolitan"
+    source: str = "geocoded"  # verified_hub, geocoded, map_pick, gps, coordinates
+
+
 class PlanJourneyRequest(BaseModel):
-    origin_id: str
-    destination_id: str
+    origin_id: Optional[str] = None
+    destination_id: Optional[str] = None
+    origin: Optional[DynamicPointInput] = None
+    destination: Optional[DynamicPointInput] = None
     preference: str = "Best Overall"  # Fastest, Cheapest, Least Walking, Fewest Transfers, Best Overall
     departure_time: Optional[str] = "09:00"
     accessibility_needed: Optional[bool] = False
+    allowed_modes: Optional[List[str]] = None
+
+
+class FareDetails(BaseModel):
+    amount_inr: Optional[float] = None
+    fare_min_inr: Optional[float] = None
+    fare_max_inr: Optional[float] = None
+    fare_type: Literal["official", "calculated", "estimated", "live", "unavailable"] = "estimated"
+    pricing_source: str = "Estimated Corridor Tariff"
+    fare_conditions: str = "Subject to standard transit conditions"
+    last_updated: str = "2025-2026 Tariff Schedule"
+
+
+class ModeFeasibilityItem(BaseModel):
+    mode: str
+    label: str
+    status: Literal[
+        "Available",
+        "Can't go using this route",
+        "No supported route found",
+        "Fare unavailable",
+        "Live data unavailable",
+        "Route information incomplete",
+    ]
+    feasible: bool
+    reason: str
+    fare_display: str
+    fare_type: str
+    pricing_source: str
+    estimated_duration_min: Optional[int] = None
 
 
 class TransitLeg(BaseModel):
     leg_id: str
-    mode: str  # metro, bus, train, ferry, tram, auto, walking
+    mode: str  # metro, bus, train, ferry, tram, auto, taxi, walking
     line_name: str  # e.g. "Green Line Metro (East-West)", "Route 215A Bus", "Hooghly Ferry Service"
     from_stop: str
     to_stop: str
@@ -69,12 +109,15 @@ class TransitLeg(BaseModel):
     to_coordinates: Coordinates
     duration_minutes: int
     fare_inr: float
+    fare_details: Optional[FareDetails] = None
     walking_meters: int = 0
+    distance_meters: int = 0
     instructions: str
     intermediate_stops: List[str] = []
     schedule_frequency_min: int = 10
     crowd_status: str = "Moderate"
-    status_label: Literal["VERIFIED", "ESTIMATED", "SIMULATED"] = "VERIFIED"
+    status_label: Literal["VERIFIED", "ESTIMATED", "SIMULATED", "UNAVAILABLE"] = "VERIFIED"
+    geometry: Optional[List[List[float]]] = None  # [[lat, lng], ...]
     icon: Optional[str] = None
 
 
@@ -85,7 +128,9 @@ class JourneyOption(BaseModel):
     primary_modes: List[str]
     total_duration_minutes: int
     total_fare_inr: float
+    fare_details: Optional[FareDetails] = None
     total_walking_meters: int
+    total_distance_meters: int = 0
     total_transfers: int
     jis_score: float = Field(..., description="Journey Intelligence Score out of 100")
     rank: int
@@ -108,6 +153,7 @@ class PlanJourneyResponse(BaseModel):
     recommended_route_id: str
     executive_explanation: str
     options: List[JourneyOption]
+    mode_feasibility: List[ModeFeasibilityItem] = []
     nearby_origin_feeder: List[SurroundingStop]
     nearby_destination_feeder: List[SurroundingStop]
     timestamp: str

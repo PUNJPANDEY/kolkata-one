@@ -1,12 +1,16 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
-import { LocationItem, JourneyOption } from '../types';
+import { Coordinates, JourneyOption, LocationItem } from '../types';
+import { getModeConfig } from '../services/transportModes';
 
 interface MapComponentProps {
   origin?: LocationItem | null;
   destination?: LocationItem | null;
   allLocations?: LocationItem[];
   selectedJourney?: JourneyOption | null;
+  activeNavPosition?: Coordinates | null;
+  pickTarget?: 'origin' | 'destination' | null;
+  onMapPick?: (coords: Coordinates) => void;
   height?: string;
   onSelectLocation?: (loc: LocationItem) => void;
 }
@@ -16,46 +20,61 @@ export const MapComponent: React.FC<MapComponentProps> = ({
   destination,
   allLocations = [],
   selectedJourney,
-  height = '480px',
-  onSelectLocation
+  activeNavPosition,
+  pickTarget = null,
+  onMapPick,
+  height = '460px',
+  onSelectLocation,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const navMarkerRef = useRef<L.CircleMarker | null>(null);
+  const pickCallbackRef = useRef(onMapPick);
+  const pickTargetRef = useRef(pickTarget);
 
-  // Initialize Map
+  useEffect(() => {
+    pickCallbackRef.current = onMapPick;
+    pickTargetRef.current = pickTarget;
+  }, [onMapPick, pickTarget]);
+
+  // Initialize Leaflet Map once with CartoDB Dark Matter tiles
   useEffect(() => {
     if (!mapContainerRef.current) return;
 
     if (!mapInstanceRef.current) {
-      // Centered on central Kolkata (between Howrah and Salt Lake)
       const map = L.map(mapContainerRef.current, {
-        center: [22.5760, 88.3880],
+        center: [22.576, 88.388],
         zoom: 12,
-        zoomControl: true
+        zoomControl: true,
       });
 
-      // OpenStreetMap Tiles
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | KOLKATA ONE',
-        maxZoom: 18,
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a> | KOLKATA ONE',
+        maxZoom: 19,
       }).addTo(map);
 
-      const layerGroup = L.layerGroup().addTo(map);
-      layerGroupRef.current = layerGroup;
+      map.on('click', (e: L.LeafletMouseEvent) => {
+        if (pickTargetRef.current && pickCallbackRef.current) {
+          pickCallbackRef.current({ lat: e.latlng.lat, lng: e.latlng.lng });
+        }
+      });
+
+      layerGroupRef.current = L.layerGroup().addTo(map);
       mapInstanceRef.current = map;
     }
 
     return () => {
-      // Map cleanup on unmount
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
+        navMarkerRef.current = null;
       }
     };
   }, []);
 
-  // Update Markers, Route Polylines, and Bounds
+  // Draw Hubs, Origin/Destination Pins, and Animated Polylines
   useEffect(() => {
     const map = mapInstanceRef.current;
     const layers = layerGroupRef.current;
@@ -64,164 +83,206 @@ export const MapComponent: React.FC<MapComponentProps> = ({
     layers.clearLayers();
     const bounds = L.latLngBounds([]);
 
-    // 1. Draw Network Stations (if provided and no active route, or lightly in background)
+    // 1. Background network hubs
     allLocations.forEach((loc) => {
       const isOrigin = origin?.id === loc.id;
       const isDest = destination?.id === loc.id;
+      if (isOrigin || isDest) return;
 
       let markerColor = '#64748B';
-      let radius = 6;
-      let strokeColor = '#FFFFFF';
+      if (loc.category === 'metro_station') markerColor = '#06D6C8';
+      else if (loc.category === 'ferry_ghat') markerColor = '#38BDF8';
+      else if (loc.category === 'railway_terminal') markerColor = '#93C5FD';
+      else if (loc.category === 'tech_park') markerColor = '#F59E0B';
 
-      if (loc.category === 'metro_station') markerColor = '#16B8A6';
-      else if (loc.category === 'ferry_ghat') markerColor = '#0284C7';
-      else if (loc.category === 'railway_terminal') markerColor = '#102A43';
-      else if (loc.category === 'tech_park') markerColor = '#FFAA45';
-
-      if (isOrigin) {
-        markerColor = '#16A36A';
-        radius = 11;
-        strokeColor = '#D9F5EE';
-      } else if (isDest) {
-        markerColor = '#E11D48';
-        radius = 11;
-        strokeColor = '#FFE4E6';
-      }
-
-      const circleMarker = L.circleMarker([loc.coordinates.lat, loc.coordinates.lng], {
-        radius,
+      const marker = L.circleMarker([loc.coordinates.lat, loc.coordinates.lng], {
+        radius: 5,
         fillColor: markerColor,
-        color: strokeColor,
-        weight: isOrigin || isDest ? 3 : 1.5,
-        opacity: 1,
-        fillOpacity: isOrigin || isDest ? 1 : 0.8
+        color: '#070D19',
+        weight: 1.5,
+        opacity: 0.9,
+        fillOpacity: 0.85,
       });
 
-      const popupHtml = `
-        <div style="font-family: inherit; font-size: 13px; line-height: 1.4; min-width: 170px;">
-          <div style="font-weight: 700; color: #102A43; margin-bottom: 2px;">${loc.name}</div>
-          <div style="font-size: 11px; color: #64748B; text-transform: uppercase; font-weight: 600; margin-bottom: 6px;">
+      marker.bindPopup(`
+        <div style="font-family: inherit; font-size: 12px; min-width: 170px;">
+          <div style="font-weight: 700; color: #F1F5F9;">${loc.name}</div>
+          <div style="font-size: 10px; color: #06D6C8; text-transform: uppercase; margin: 2px 0 6px;">
             ${loc.zone} • ${loc.category.replace('_', ' ')}
           </div>
-          <div style="font-size: 12px; color: #334155; margin-bottom: 8px;">${loc.description.slice(0, 95)}...</div>
-          <div style="display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px;">
-            ${loc.available_modes.map(m => `<span style="background: #E2E8F0; color: #1E293B; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600;">${m}</span>`).join('')}
-          </div>
-          <div style="font-size: 11px; color: ${loc.accessibility.wheelchair_accessible ? '#16A36A' : '#64748B'};">
-            ${loc.accessibility.wheelchair_accessible ? '♿ Wheelchair Accessible' : 'Standard Accessibility'}
-          </div>
+          <div style="font-size: 11px; color: #94A3B8;">${loc.description.slice(0, 90)}...</div>
         </div>
-      `;
+      `);
 
-      circleMarker.bindPopup(popupHtml);
       if (onSelectLocation) {
-        circleMarker.on('click', () => onSelectLocation(loc));
+        marker.on('click', () => onSelectLocation(loc));
       }
-      layers.addLayer(circleMarker);
+      layers.addLayer(marker);
       bounds.extend([loc.coordinates.lat, loc.coordinates.lng]);
     });
 
-    // 2. Draw Selected Journey Polylines and Intermediate Stops
+    // 2. Origin & Destination pins
+    if (origin) {
+      const origMarker = L.circleMarker([origin.coordinates.lat, origin.coordinates.lng], {
+        radius: 10,
+        fillColor: '#06D6C8',
+        color: '#070D19',
+        weight: 3,
+        opacity: 1,
+        fillOpacity: 1,
+      });
+      origMarker.bindPopup(`<b>Origin:</b> ${origin.name}`);
+      layers.addLayer(origMarker);
+      bounds.extend([origin.coordinates.lat, origin.coordinates.lng]);
+    }
+
+    if (destination) {
+      const destMarker = L.circleMarker(
+        [destination.coordinates.lat, destination.coordinates.lng],
+        {
+          radius: 10,
+          fillColor: '#E14D43',
+          color: '#070D19',
+          weight: 3,
+          opacity: 1,
+          fillOpacity: 1,
+        }
+      );
+      destMarker.bindPopup(`<b>Destination:</b> ${destination.name}`);
+      layers.addLayer(destMarker);
+      bounds.extend([destination.coordinates.lat, destination.coordinates.lng]);
+    }
+
+    // 3. Route Polylines with subtle draw animation
     if (selectedJourney && selectedJourney.legs.length > 0) {
       const routeBounds = L.latLngBounds([]);
 
       selectedJourney.legs.forEach((leg, index) => {
-        const fromCoord: [number, number] = [leg.from_coordinates.lat, leg.from_coordinates.lng];
-        const toCoord: [number, number] = [leg.to_coordinates.lat, leg.to_coordinates.lng];
+        const modeCfg = getModeConfig(leg.mode);
+        const pathCoords: [number, number][] =
+          leg.geometry && leg.geometry.length >= 2
+            ? leg.geometry
+            : [
+                [leg.from_coordinates.lat, leg.from_coordinates.lng],
+                [leg.to_coordinates.lat, leg.to_coordinates.lng],
+              ];
 
-        routeBounds.extend(fromCoord);
-        routeBounds.extend(toCoord);
+        pathCoords.forEach((pt) => routeBounds.extend(pt));
 
-        // Mode-based line styling
-        let color = '#16B8A6'; // metro default
-        let dashArray = undefined;
-        let weight = 6;
+        const dashArray =
+          leg.mode === 'walking' ? '5, 6' : leg.mode === 'ferry' ? '7, 6' : undefined;
 
-        if (leg.mode === 'bus') {
-          color = '#FFAA45';
-          weight = 5;
-        } else if (leg.mode === 'ferry') {
-          color = '#0284C7';
-          weight = 6;
-          dashArray = '6, 6';
-        } else if (leg.mode === 'train') {
-          color = '#102A43';
-          weight = 6;
-        } else if (leg.mode === 'walking') {
-          color = '#64748B';
-          weight = 4;
-          dashArray = '4, 6';
-        } else if (leg.mode === 'auto') {
-          color = '#9333EA';
-          weight = 5;
-        }
-
-        // Draw polyline leg
-        const polyline = L.polyline([fromCoord, toCoord], {
-          color,
-          weight,
-          opacity: 0.88,
-          dashArray
+        const polyline = L.polyline(pathCoords, {
+          color: modeCfg.color,
+          weight: leg.mode === 'walking' ? 4 : 6,
+          opacity: 0.92,
+          dashArray,
+          className: dashArray ? undefined : 'k1-route-line',
         });
 
         polyline.bindPopup(`
-          <div style="font-family: inherit; font-size: 13px;">
-            <div style="font-weight: 700; color: #102A43;">Leg ${index + 1}: ${leg.line_name}</div>
-            <div style="color: #64748B; font-size: 11px;">${leg.from_stop} → ${leg.to_stop}</div>
-            <div style="margin-top: 4px; font-weight: 600; color: #0F172A;">
-              ⏱ ${leg.duration_minutes} min • ₹${leg.fare_inr} • ${leg.crowd_status} crowd
+          <div style="font-family: inherit; font-size: 12px;">
+            <div style="font-weight: 700; color: #F1F5F9;">Leg ${index + 1}: ${leg.line_name}</div>
+            <div style="color: #94A3B8; font-size: 11px;">${leg.from_stop} → ${leg.to_stop}</div>
+            <div style="margin-top: 4px; font-weight: 700; color: #F59E0B;">
+              ${leg.duration_minutes} min • ₹${leg.fare_inr} • ${leg.status_label}
             </div>
-            <div style="margin-top: 4px; font-size: 11px; color: #475569;">${leg.instructions}</div>
           </div>
         `);
         layers.addLayer(polyline);
 
-        // Add waypoint marker for leg endpoint
-        const waypointMarker = L.circleMarker(fromCoord, {
-          radius: 8,
-          fillColor: '#FFFFFF',
-          color: color,
-          weight: 4,
-          opacity: 1,
-          fillOpacity: 1
+        const transferNode = L.circleMarker(pathCoords[0], {
+          radius: 6,
+          fillColor: '#070D19',
+          color: modeCfg.color,
+          weight: 3,
+          fillOpacity: 1,
         });
-        waypointMarker.bindPopup(`<b>${leg.from_stop}</b><br/><span style="font-size:11px;color:#64748B;">Board ${leg.line_name}</span>`);
-        layers.addLayer(waypointMarker);
+        transferNode.bindPopup(`<b>${leg.from_stop}</b><br/><span style="font-size:11px;">${leg.line_name}</span>`);
+        layers.addLayer(transferNode);
       });
 
-      // Fit map view to the active route with smooth animation
       if (routeBounds.isValid()) {
-        map.fitBounds(routeBounds, { padding: [50, 50], maxZoom: 14 });
+        map.fitBounds(routeBounds, { padding: [45, 45], maxZoom: 15 });
       }
+    } else if (origin && destination) {
+      const pairBounds = L.latLngBounds([
+        [origin.coordinates.lat, origin.coordinates.lng],
+        [destination.coordinates.lat, destination.coordinates.lng],
+      ]);
+      map.fitBounds(pairBounds, { padding: [55, 55], maxZoom: 14 });
+    } else if (origin) {
+      map.setView([origin.coordinates.lat, origin.coordinates.lng], 14);
     } else if (bounds.isValid()) {
-      map.fitBounds(bounds, { padding: [40, 40] });
+      map.fitBounds(bounds, { padding: [35, 35] });
     }
   }, [origin, destination, allLocations, selectedJourney, onSelectLocation]);
 
+  // Live Navigation Marker
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (!activeNavPosition) {
+      if (navMarkerRef.current) {
+        navMarkerRef.current.remove();
+        navMarkerRef.current = null;
+      }
+      return;
+    }
+
+    if (!navMarkerRef.current) {
+      navMarkerRef.current = L.circleMarker([activeNavPosition.lat, activeNavPosition.lng], {
+        radius: 9,
+        fillColor: '#06D6C8',
+        color: '#FFFFFF',
+        weight: 3.5,
+        fillOpacity: 1,
+        pane: 'markerPane',
+      }).addTo(map);
+      navMarkerRef.current.bindTooltip('You are here', { direction: 'top' });
+    } else {
+      navMarkerRef.current.setLatLng([activeNavPosition.lat, activeNavPosition.lng]);
+    }
+  }, [activeNavPosition]);
+
   return (
-    <div className="relative w-full rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-white">
-      <div ref={mapContainerRef} style={{ height }} className="z-0" />
-      
-      {/* Legend Badge Bar */}
-      <div className="absolute bottom-3 left-3 right-3 sm:right-auto z-[400] bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl border border-slate-200/80 shadow-md text-xs flex flex-wrap items-center gap-3 text-slate-700">
-        <span className="font-semibold text-slate-900 flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          Kolkata Multimodal:
+    <div className="relative w-full rounded-2xl overflow-hidden border border-slate-800 shadow-xl bg-[#0D1627]">
+      <div
+        ref={mapContainerRef}
+        style={{ height }}
+        className={`z-0 ${pickTarget ? 'cursor-crosshair' : ''}`}
+      />
+
+      {/* Map Pick Instruction Banner */}
+      {pickTarget && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[450] bg-[#070D19]/95 text-white px-4 py-2 rounded-full text-xs font-bold shadow-lg border border-[#06D6C8]/60 flex items-center gap-2 whitespace-nowrap">
+          <span className="w-2 h-2 rounded-full bg-[#06D6C8] animate-ping" />
+          <span>
+            Tap anywhere on map to set {pickTarget === 'origin' ? 'Origin' : 'Destination'}
+          </span>
+        </div>
+      )}
+
+      {/* Legend Bar */}
+      <div className="absolute bottom-3 left-3 right-3 sm:right-auto z-[400] bg-[#070D19]/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-700/80 shadow-md text-[11px] flex flex-wrap items-center gap-2.5 text-[#F1F5F9]">
+        <span className="flex items-center gap-1 font-semibold">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#06D6C8]" /> Metro
         </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#16B8A6]"></span> Metro
+        <span className="flex items-center gap-1 font-semibold">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" /> Bus
         </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#FFAA45]"></span> Bus
+        <span className="flex items-center gap-1 font-semibold">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#FBBF24]" /> Taxi
         </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7]"></span> Ferry
+        <span className="flex items-center gap-1 font-semibold">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#A78BFA]" /> Auto
         </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#102A43]"></span> Train
+        <span className="flex items-center gap-1 font-semibold">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" /> Ferry
         </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#9333EA]"></span> Auto Feeder
+        <span className="flex items-center gap-1 font-semibold">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#E14D43]" /> Tram
         </span>
       </div>
     </div>

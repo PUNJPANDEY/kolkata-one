@@ -1,14 +1,51 @@
 export interface Coordinates {
-  lat: float;
-  lng: float;
+  lat: number;
+  lng: number;
 }
 
-export type float = number;
+export type TransitMode =
+  | 'metro'
+  | 'bus'
+  | 'taxi'
+  | 'auto'
+  | 'tram'
+  | 'train'
+  | 'ferry'
+  | 'walking';
+
+export type DataConfidence = 'VERIFIED' | 'ESTIMATED' | 'SIMULATED' | 'UNAVAILABLE';
+
+export type PlaceSource =
+  | 'verified_hub'
+  | 'geocoded'
+  | 'map_pick'
+  | 'gps'
+  | 'coordinates';
+
+export interface PlacePoint {
+  id: string;
+  name: string;
+  subtitle?: string;
+  coordinates: Coordinates;
+  zone: string;
+  source: PlaceSource;
+  available_modes?: string[];
+}
+
+export interface NavigationStep {
+  instruction: string;
+  distance_meters: number;
+  duration_seconds: number;
+  coordinates: Coordinates;
+  maneuver_type?: string;
+  mode: TransitMode;
+  line_name?: string;
+}
 
 export interface SurroundingStop {
   id: string;
   name: string;
-  mode: 'metro' | 'bus' | 'train' | 'ferry' | 'tram' | 'auto' | 'walking';
+  mode: TransitMode;
   distance_meters: number;
   walking_min: number;
   description?: string;
@@ -20,7 +57,7 @@ export interface AccessibilityInfo {
   elevator_present: boolean;
   escalators: boolean;
   crowd_index: 'Low' | 'Moderate' | 'High' | 'Severe';
-  data_confidence: 'VERIFIED' | 'ESTIMATED' | 'SIMULATED';
+  data_confidence: DataConfidence;
 }
 
 export interface LocationItem {
@@ -34,12 +71,44 @@ export interface LocationItem {
   nearby_landmarks: string[];
   surrounding_stops: SurroundingStop[];
   accessibility: AccessibilityInfo;
-  data_status: 'VERIFIED' | 'ESTIMATED' | 'SIMULATED';
+  data_status: DataConfidence;
+}
+
+export type FareType = 'official' | 'calculated' | 'estimated' | 'live' | 'unavailable';
+
+export interface FareDetails {
+  amount_inr?: number;
+  fare_min_inr?: number;
+  fare_max_inr?: number;
+  fare_type: FareType;
+  pricing_source: string;
+  fare_conditions: string;
+  last_updated: string;
+}
+
+export type FeasibilityStatus =
+  | 'Available'
+  | "Can't go using this route"
+  | 'No supported route found'
+  | 'Fare unavailable'
+  | 'Live data unavailable'
+  | 'Route information incomplete';
+
+export interface ModeFeasibilityItem {
+  mode: TransitMode | string;
+  label: string;
+  status: FeasibilityStatus;
+  feasible: boolean;
+  reason: string;
+  fare_display: string;
+  fare_type: FareType;
+  pricing_source: string;
+  estimated_duration_min?: number | null;
 }
 
 export interface TransitLeg {
   leg_id: string;
-  mode: 'metro' | 'bus' | 'train' | 'ferry' | 'tram' | 'auto' | 'walking';
+  mode: TransitMode;
   line_name: string;
   from_stop: string;
   to_stop: string;
@@ -47,12 +116,16 @@ export interface TransitLeg {
   to_coordinates: Coordinates;
   duration_minutes: number;
   fare_inr: number;
+  fare_details?: FareDetails;
   walking_meters: number;
+  distance_meters?: number;
   instructions: string;
   intermediate_stops: string[];
   schedule_frequency_min: number;
   crowd_status: string;
-  status_label: 'VERIFIED' | 'ESTIMATED' | 'SIMULATED';
+  status_label: DataConfidence;
+  geometry?: [number, number][];
+  steps?: NavigationStep[];
 }
 
 export interface JourneyOption {
@@ -62,7 +135,9 @@ export interface JourneyOption {
   primary_modes: string[];
   total_duration_minutes: number;
   total_fare_inr: number;
+  fare_details?: FareDetails;
   total_walking_meters: number;
+  total_distance_meters?: number;
   total_transfers: number;
   jis_score: number;
   rank: number;
@@ -85,6 +160,7 @@ export interface PlanJourneyResponse {
   recommended_route_id: string;
   executive_explanation: string;
   options: JourneyOption[];
+  mode_feasibility?: ModeFeasibilityItem[];
   nearby_origin_feeder: SurroundingStop[];
   nearby_destination_feeder: SurroundingStop[];
   timestamp: string;

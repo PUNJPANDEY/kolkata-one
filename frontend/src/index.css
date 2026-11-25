@@ -3,61 +3,146 @@
 
 @layer base {
   :root {
-    --primary-navy: #102A43;
-    --secondary-navy: #173B57;
-    --teal: #16B8A6;
-    --mint: #D9F5EE;
-    --orange: #FFAA45;
-    --bg-main: #F5F8FC;
-    --text-primary: #172B4D;
-    --text-muted: #64748B;
-    --success: #16A36A;
-    --warning: #E9A23B;
-    --danger: #DC5555;
+    /* Core Surface & Background Tokens */
+    --k1-bg-canvas: #070D19;
+    --k1-bg-surface: #0D1627;
+    --k1-bg-elevated: #131F35;
+    --k1-bg-glass: rgba(13, 22, 39, 0.86);
+    --k1-border: rgba(148, 163, 184, 0.16);
+    --k1-border-strong: rgba(6, 214, 200, 0.35);
+
+    /* Brand & Accent Tokens */
+    --k1-primary: #06D6C8;       /* Electric Cyan */
+    --k1-primary-hover: #00B8AC;
+    --k1-amber: #F59E0B;         /* Warm Amber for Fares & Highlights */
+    --k1-vermilion: #E14D43;     /* Kolkata Vermilion Accent */
+
+    /* Text Tokens */
+    --k1-text-primary: #F1F5F9;
+    --k1-text-secondary: #94A3B8;
+    --k1-text-muted: #64748B;
+
+    /* Semantic Status Tokens */
+    --k1-success: #10B981;
+    --k1-warning: #F59E0B;
+    --k1-error: #EF4444;
+    --k1-disabled: #475569;
   }
 
+  html,
   body {
     margin: 0;
     padding: 0;
-    background-color: var(--bg-main);
-    color: var(--text-primary);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--k1-bg-canvas);
+    color: var(--k1-text-primary);
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
 
   #root {
-    min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
     width: 100%;
     margin: 0;
     padding: 0;
-    border: none;
     text-align: left;
   }
 }
 
-/* Custom scrollbars */
+/* Custom Dark Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: var(--k1-bg-canvas);
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgba(148, 163, 184, 0.25);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(6, 214, 200, 0.45);
 }
 
-/* Leaflet Fixes for React container */
+/* Leaflet Dark-Framed Integration */
 .leaflet-container {
   width: 100%;
   height: 100%;
   border-radius: 0.75rem;
   z-index: 10;
+  font-family: inherit;
+  background: #0D1627;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #0D1627 !important;
+  color: #F1F5F9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Polished Animations */
+@keyframes k1FadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes k1ScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes k1RouteDraw {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.k1-animate-page {
+  animation: k1FadeSlideUp 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.k1-animate-card {
+  animation: k1FadeSlideUp 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.k1-animate-modal {
+  animation: k1ScaleIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.k1-route-line {
+  stroke-dasharray: 1000;
+  animation: k1RouteDraw 850ms ease-out forwards;
+}
+
+/* Respect Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .k1-animate-page,
+  .k1-animate-card,
+  .k1-animate-modal,
+  .k1-route-line {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
 }

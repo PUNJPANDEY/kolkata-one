@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Navbar } from './components/Navbar';
 import { LandingPage } from './pages/LandingPage';
@@ -9,54 +9,67 @@ import { MyJourneysPage } from './pages/MyJourneysPage';
 import { MobilityInsightsPage } from './pages/MobilityInsightsPage';
 import { AboutPage } from './pages/AboutPage';
 import { fetchLocations, FALLBACK_LOCATIONS } from './services/api';
-import { LocationItem } from './types';
+import { hubToPlacePoint } from './services/locationService';
+import { LocationItem, PlacePoint } from './types';
+
+const DEFAULT_ORIGIN: PlacePoint = hubToPlacePoint(FALLBACK_LOCATIONS[0]);
+const DEFAULT_DEST: PlacePoint = hubToPlacePoint(
+  FALLBACK_LOCATIONS.find((l) => l.id === 'sector_v_metro') || FALLBACK_LOCATIONS[1]
+);
 
 export function App() {
   const [activeTab, setActiveTab] = useState<string>('landing');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
   const [locations, setLocations] = useState<LocationItem[]>(FALLBACK_LOCATIONS);
-  const [plannerOrigin, setPlannerOrigin] = useState<string>('howrah_station');
-  const [plannerDestination, setPlannerDestination] = useState<string>('sector_v_metro');
+  const [plannerOrigin, setPlannerOrigin] = useState<PlacePoint>(DEFAULT_ORIGIN);
+  const [plannerDestination, setPlannerDestination] = useState<PlacePoint>(DEFAULT_DEST);
 
-  // Load locations on mount
   useEffect(() => {
     async function load() {
-      try {
-        const data = await fetchLocations();
-        if (data && data.length > 0) {
-          setLocations(data);
-        }
-      } catch (err) {
-        console.warn('Using fallback locations in App:', err);
+      const data = await fetchLocations();
+      if (data && data.length > 0) {
+        setLocations(data);
       }
     }
     load();
   }, []);
 
-  // Cross-page navigation handlers
-  const handleQuickRoute = (origId: string, destId: string) => {
-    setPlannerOrigin(origId);
-    setPlannerDestination(destId);
+  const handleQuickRoute = (orig: PlacePoint, dest: PlacePoint) => {
+    setPlannerOrigin(orig);
+    setPlannerDestination(dest);
     setActiveTab('planner');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleQuickRouteById = (origId: string, destId: string) => {
+    const orig = locations.find((l) => l.id === origId) || FALLBACK_LOCATIONS[0];
+    const dest = locations.find((l) => l.id === destId) || FALLBACK_LOCATIONS[1];
+    handleQuickRoute(hubToPlacePoint(orig), hubToPlacePoint(dest));
+  };
+
   const getTabTitle = () => {
     switch (activeTab) {
-      case 'landing': return 'Overview & Vision';
-      case 'dashboard': return 'Urban Mobility Dashboard';
-      case 'planner': return 'Smart Journey Planner';
-      case 'explore': return 'Transit Network Explorer';
-      case 'saved': return 'My Saved Commutes';
-      case 'insights': return 'Mobility Gap Intelligence';
-      case 'about': return 'About Team AKYA';
-      default: return 'KOLKATA ONE';
+      case 'landing':
+        return 'Overview & Vision';
+      case 'dashboard':
+        return 'Urban Mobility Hub';
+      case 'planner':
+        return 'Dynamic Journey Planner & HUD';
+      case 'explore':
+        return 'Transit & Location Explorer';
+      case 'saved':
+        return 'Saved Routes & Commutes';
+      case 'insights':
+        return 'Mobility Gap Intelligence';
+      case 'about':
+        return 'Architecture & Team AKYA';
+      default:
+        return 'KOLKATA ONE';
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F8FC] flex text-[#172B4D]">
-      {/* Responsive Left Sidebar */}
+    <div className="min-h-dvh bg-[#070D19] flex text-[#F1F5F9]">
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -64,16 +77,13 @@ export function App() {
         setMobileOpen={setMobileSidebarOpen}
       />
 
-      {/* Main Content Area */}
       <div className="flex-1 flex flex-col lg:pl-72 min-w-0">
-        {/* Top Navbar */}
         <Navbar
-          onToggleSidebar={() => setMobileSidebarOpen(prev => !prev)}
+          onToggleSidebar={() => setMobileSidebarOpen((prev) => !prev)}
           activeTabTitle={getTabTitle()}
           onOpenPlanner={() => setActiveTab('planner')}
         />
 
-        {/* Page Content View */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {activeTab === 'landing' && (
             <LandingPage
@@ -85,7 +95,7 @@ export function App() {
 
           {activeTab === 'dashboard' && (
             <DashboardPage
-              onQuickRoute={handleQuickRoute}
+              onQuickRoute={handleQuickRouteById}
               onOpenPlanner={() => setActiveTab('planner')}
               allLocations={locations}
             />
@@ -93,10 +103,10 @@ export function App() {
 
           {activeTab === 'planner' && (
             <JourneyPlannerPage
-              key={`${plannerOrigin}_${plannerDestination}`}
+              key={`${plannerOrigin.id}_${plannerDestination.id}`}
               allLocations={locations}
-              initialOriginId={plannerOrigin}
-              initialDestinationId={plannerDestination}
+              initialOrigin={plannerOrigin}
+              initialDestination={plannerDestination}
             />
           )}
 
@@ -114,13 +124,9 @@ export function App() {
             />
           )}
 
-          {activeTab === 'insights' && (
-            <MobilityInsightsPage />
-          )}
+          {activeTab === 'insights' && <MobilityInsightsPage />}
 
-          {activeTab === 'about' && (
-            <AboutPage />
-          )}
+          {activeTab === 'about' && <AboutPage />}
         </main>
       </div>
     </div>

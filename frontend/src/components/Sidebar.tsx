@@ -1,14 +1,14 @@
 import React from 'react';
-import { 
-  Navigation, 
-  MapPin, 
-  Compass, 
-  Bookmark, 
-  BarChart3, 
-  Info, 
+import {
+  Navigation,
+  MapPin,
+  Compass,
+  Bookmark,
+  BarChart3,
+  Info,
   Sparkles,
-  Train,
-  ShieldCheck
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -22,16 +22,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
   mobileOpen,
-  setMobileOpen
+  setMobileOpen,
 }) => {
   const menuItems = [
     { id: 'landing', label: 'Overview', icon: Compass },
-    { id: 'dashboard', label: 'Dashboard', icon: Navigation },
-    { id: 'planner', label: 'Plan Journey', icon: Sparkles, badge: 'Smart' },
-    { id: 'explore', label: 'Explore Locations', icon: MapPin },
-    { id: 'saved', label: 'My Journeys', icon: Bookmark },
-    { id: 'insights', label: 'Mobility Insights', icon: BarChart3, badge: 'City AI' },
-    { id: 'about', label: 'About Us', icon: Info },
+    { id: 'dashboard', label: 'Mobility Hub', icon: Navigation },
+    { id: 'planner', label: 'Plan & Navigate', icon: Sparkles, badge: 'Live' },
+    { id: 'explore', label: 'Explore Kolkata', icon: MapPin },
+    { id: 'saved', label: 'Saved Routes', icon: Bookmark },
+    { id: 'insights', label: 'Mobility Insights', icon: BarChart3, badge: 'Data' },
+    { id: 'about', label: 'Architecture & Team', icon: Info },
   ];
 
   const handleSelect = (id: string) => {
@@ -41,48 +41,73 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Mobile Backdrop */}
       {mobileOpen && (
-        <div 
-          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 lg:hidden"
+        <div
+          className="fixed inset-0 bg-black/70 backdrop-blur-xs z-[950] lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* Main Sidebar */}
-      <aside 
-        className={`fixed top-0 bottom-0 left-0 z-50 w-72 bg-[#102A43] text-white flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+      <aside
+        className={`fixed top-0 bottom-0 left-0 z-[1000] w-72 bg-[#070D19] text-[#F1F5F9] flex flex-col border-r border-slate-800/90 transition-transform duration-300 ease-out lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand Header */}
-        <div className="p-6 border-b border-slate-700/60">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#16B8A6] to-[#0D9488] flex items-center justify-center shadow-lg shadow-[#16B8A6]/20">
-              <Train className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-lg tracking-wider text-white">KOLKATA ONE</span>
+        <div className="p-5 border-b border-slate-800/80">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#0D1627] border border-[#06D6C8]/35 flex items-center justify-center shrink-0 shadow-md shadow-[#06D6C8]/10">
+                <svg viewBox="0 0 48 48" className="w-7 h-7" fill="none">
+                  <path
+                    d="M10 31L17 15L24 26L31 15L38 31"
+                    stroke="#06D6C8"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M7 33C15 29.5 33 29.5 41 33"
+                    stroke="#F59E0B"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="24" cy="13" r="3" fill="#E14D43" />
+                </svg>
               </div>
-              <p className="text-[10px] tracking-widest uppercase font-semibold text-[#16B8A6]">
-                TEAM AKYA • CITY TRANSIT
-              </p>
+              <div>
+                <span className="font-extrabold text-lg tracking-wider text-white block leading-none">
+                  KOLKATA <span className="text-[#06D6C8]">ONE</span>
+                </span>
+                <p className="text-[10px] tracking-widest uppercase font-semibold text-[#94A3B8] mt-1">
+                  One City. Connected Movement.
+                </p>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close navigation menu"
+              className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <div className="mt-3 px-3 py-1.5 rounded-lg bg-[#173B57] text-[11px] text-slate-300 flex items-center justify-between border border-slate-700/50">
-            <span className="font-medium text-slate-200">ONE CITY. CONNECTED.</span>
-            <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              Live Grid
+
+          <div className="mt-4 px-3 py-2 rounded-xl bg-[#0D1627] text-[11px] text-[#94A3B8] flex items-center justify-between border border-slate-800">
+            <span className="font-semibold text-[#F1F5F9]">Kolkata Transit Grid</span>
+            <span className="flex items-center gap-1.5 text-[10px] text-[#06D6C8] font-bold">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
+              Active
             </span>
           </div>
         </div>
 
         {/* Navigation Links */}
         <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
-          <div className="px-3 py-2 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-            Urban Mobility Platform
+          <div className="px-3 py-1.5 text-[10px] font-bold tracking-wider text-[#64748B] uppercase">
+            Kolkata Mobility Suite
           </div>
 
           {menuItems.map((item) => {
@@ -91,21 +116,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => handleSelect(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium transition-all ${
+                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-all min-h-[44px] ${
                   isActive
-                    ? 'bg-gradient-to-r from-[#16B8A6] to-[#0D9488] text-white shadow-md shadow-[#16B8A6]/20'
-                    : 'text-slate-300 hover:text-white hover:bg-[#173B57]/80'
+                    ? 'bg-[#06D6C8] text-[#070D19] shadow-md shadow-[#06D6C8]/20'
+                    : 'text-[#94A3B8] hover:text-white hover:bg-[#131F35]'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <Icon className={`w-5 h-5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-[#070D19]' : 'text-slate-400'}`} />
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-[#173B57] text-[#16B8A6] border border-[#16B8A6]/30'
-                  }`}>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                      isActive
+                        ? 'bg-[#070D19]/15 text-[#070D19]'
+                        : 'bg-[#131F35] text-[#06D6C8] border border-[#06D6C8]/25'
+                    }`}
+                  >
                     {item.badge}
                   </span>
                 )}
@@ -114,23 +144,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
           })}
         </nav>
 
-        {/* Corridor Demonstration Indicator */}
-        <div className="p-4 mx-4 mb-4 rounded-xl bg-[#173B57]/90 border border-slate-700/80 text-xs">
-          <div className="flex items-center gap-1.5 text-amber-300 font-semibold mb-1">
-            <ShieldCheck className="w-4 h-4 text-amber-400" />
-            <span>Ideathon Showcase Corridor</span>
+        {/* Kolkata Service Area Badge */}
+        <div className="p-4 mx-4 mb-4 rounded-xl bg-[#0D1627] border border-slate-800 text-xs">
+          <div className="flex items-center gap-1.5 text-[#F59E0B] font-bold mb-1">
+            <ShieldCheck className="w-4 h-4" />
+            <span>Kolkata Metropolitan Scope</span>
           </div>
-          <div className="text-slate-300 text-[11px] leading-relaxed">
-            <span className="font-semibold text-white">Howrah Station</span> ↔ <span className="font-semibold text-white">Sector V, Salt Lake</span>
-            <div className="text-[10px] text-slate-400 mt-1">
-              Supports intermediate riverways, rail, surface bus & expandable Kolkata nodes.
-            </div>
-          </div>
+          <p className="text-[#94A3B8] text-[11px] leading-relaxed">
+            Covers Howrah, Central Kolkata, Salt Lake, New Town, Dum Dum, Behala & Garia with official fare slabs and route feasibility checks.
+          </p>
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-700/60 text-center text-[11px] text-slate-400">
-          KOLKATA ONE v1.0 • Built with Google Antigravity
+        <div className="px-4 py-3 border-t border-slate-800/80 text-center text-[11px] text-[#64748B]">
+          KOLKATA ONE v3.0 • Team AKYA
         </div>
       </aside>
     </>

@@ -14,8 +14,9 @@ from data.network import TRANSIT_LINES
 from services.graph_engine import MultimodalGraphEngine
 from services.jis_scorer import JISScoringEngine
 from services.mobility_insights import get_city_mobility_insights
-from models.schemas import PlanJourneyRequest
+from models.schemas import PlanJourneyRequest, DynamicPointInput, Coordinates
 from main import plan_journey, health_check, list_locations, get_mobility_insights
+from fastapi import HTTPException
 
 
 class TestKolkataOneBackend(unittest.TestCase):
@@ -119,6 +120,100 @@ class TestKolkataOneBackend(unittest.TestCase):
         self.assertGreater(len(res.nearby_origin_feeder), 0)
         self.assertGreater(len(res.nearby_destination_feeder), 0)
         self.assertTrue(res.recommended_route_id != "")
+
+    def test_dijkstra_cross_network_hubs(self):
+        # Test arbitrary hub pairs previously unlinked by hardcoded rules (e.g. Dum Dum -> Babu Ghat)
+        req = PlanJourneyRequest(
+            origin_id="dum_dum_station",
+            destination_id="babu_ghat",
+            preference="Best Overall"
+        )
+        res = plan_journey(req)
+        self.assertGreater(len(res.options), 0)
+        self.assertGreater(res.options[0].total_distance_meters, 0)
+
+    def test_dynamic_arbitrary_coordinates_routing(self):
+        # Test arbitrary non-hub coordinates: Shyambazar (22.6012, 88.3736) -> Victoria Memorial (22.5448, 88.3426)
+        req = PlanJourneyRequest(
+            origin=DynamicPointInput(
+                name="Shyambazar, Kolkata",
+                coordinates=Coordinates(lat=22.6012, lng=88.3736),
+                zone="North Kolkata",
+                source="geocoded"
+            ),
+            destination=DynamicPointInput(
+                name="Victoria Memorial",
+                coordinates=Coordinates(lat=22.5448, lng=88.3426),
+                zone="Central Kolkata",
+                source="geocoded"
+            ),
+            preference="Best Overall"
+        )
+        res = plan_journey(req)
+        self.assertEqual(res.origin.name, "Shyambazar, Kolkata")
+        self.assertEqual(res.destination.name, "Victoria Memorial")
+        self.assertGreaterEqual(len(res.options), 2)
+        self.assertGreater(len(res.nearby_origin_feeder), 0)
+        self.assertGreater(len(res.nearby_destination_feeder), 0)
+        self.assertTrue(all(o.total_distance_meters > 0 for o in res.options))
+
+    def test_invalid_identical_locations_raises_400(self):
+        req = PlanJourneyRequest(
+            origin=DynamicPointInput(
+                name="Techno India University",
+                coordinates=Coordinates(lat=22.5756, lng=88.4272),
+                source="geocoded"
+            ),
+            destination=DynamicPointInput(
+                name="Techno India University",
+                coordinates=Coordinates(lat=22.5756, lng=88.4272),
+                source="geocoded"
+            )
+        )
+        with self.assertRaises(HTTPException) as ctx:
+            plan_journey(req)
+        self.assertEqual(ctx.exception.status_code, 400)
+
+    def test_kolkata_only_bounds_enforcement(self):
+        # Coordinates outside Kolkata service area (e.g. New Delhi) must be rejected with 400
+        req = PlanJourneyRequest(
+            origin=DynamicPointInput(
+                name="Connaught Place, Delhi",
+                coordinates=Coordinates(lat=28.6315, lng=77.2167),
+                source="geocoded"
+            ),
+            destination=DynamicPointInput(
+                name="Howrah Station",
+                coordinates=Coordinates(lat=22.5830, lng=88.3426),
+                source="verified_hub"
+            )
+        )
+        with self.assertRaises(HTTPException) as ctx:
+            plan_journey(req)
+        self.assertEqual(ctx.exception.status_code, 400)
+
+    def test_feasibility_and_official_fare_details(self):
+        # Behala (22.4958, 88.3186) -> Garia (22.4655, 88.3932) is > 3.5 km from mapped Green/Blue stations
+        req = PlanJourneyRequest(
+            origin=DynamicPointInput(
+                name="Behala Chowrasta, Kolkata",
+                coordinates=Coordinates(lat=22.4958, lng=88.3186),
+                source="geocoded"
+            ),
+            destination=DynamicPointInput(
+                name="Garia, Kolkata",
+                coordinates=Coordinates(lat=22.4655, lng=88.3932),
+                source="geocoded"
+            )
+        )
+        res = plan_journey(req)
+        self.assertEqual(len(res.mode_feasibility), 8)
+        by_mode = {m.mode: m for m in res.mode_feasibility}
+        self.assertTrue(by_mode["taxi"].feasible)
+        self.assertFalse(by_mode["tram"].feasible)
+        self.assertIn("Can't go", by_mode["tram"].status)
+        self.assertFalse(by_mode["metro"].feasible)
+        self.assertIsNotNone(res.options[0].fare_details)
 
 
 if __name__ == "__main__":
