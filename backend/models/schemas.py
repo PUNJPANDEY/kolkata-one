@@ -119,6 +119,13 @@ class TransitLeg(BaseModel):
     status_label: Literal["VERIFIED", "ESTIMATED", "SIMULATED", "UNAVAILABLE"] = "VERIFIED"
     geometry: Optional[List[List[float]]] = None  # [[lat, lng], ...]
     icon: Optional[str] = None
+    route_number: Optional[str] = None
+    direction: Optional[str] = None
+    stop_count: Optional[int] = None
+    operator: Optional[str] = None
+    service_category: Optional[str] = None
+    boarding_stop_distance_m: Optional[int] = None
+    alighting_stop_distance_m: Optional[int] = None
 
 
 class JourneyOption(BaseModel):

@@ -1,0 +1,294 @@
+{
+  "lines": {
+    "blue_line_metro": {
+      "line_id": "blue_line_metro",
+      "name": "Blue Line Metro (North-South Corridor)",
+      "mode": "metro",
+      "frequency_min": 6,
+      "crowd_status": "Moderate-High",
+      "stops": [
+        "blue_dakshineswar",
+        "blue_baranagar",
+        "blue_noapara",
+        "dum_dum_station",
+        "blue_belgachia",
+        "blue_shyambazar",
+        "blue_shobhabazar_sutanuti",
+        "blue_girish_park",
+        "blue_mg_road",
+        "blue_central",
+        "blue_chandni_chowk",
+        "esplanade_hub",
+        "park_street_hub",
+        "blue_maidan",
+        "blue_rabindra_sadan",
+        "blue_netaji_bhavan",
+        "blue_jatin_das_park",
+        "blue_kalighat",
+        "blue_rabindra_sarobar",
+        "blue_mahanayak_uttam_kumar",
+        "blue_netaji",
+        "blue_masterda_surya_sen",
+        "blue_gitanjali",
+        "blue_kavi_nazrul",
+        "blue_shahid_khudiram"
+      ],
+      "avg_segment_min": 2,
+      "fare_scheme": "blue_line"
+    },
+    "green_line_metro": {
+      "line_id": "green_line_metro",
+      "name": "Green Line Metro (East-West Corridor)",
+      "mode": "metro",
+      "frequency_min": 10,
+      "crowd_status": "Moderate-High",
+      "stops": [
+        "howrah_maidan",
+        "howrah_station",
+        "mahakaran_metro",
+        "esplanade_hub",
+        "sealdah_station",
+        "phoolbagan_metro",
+        "salt_lake_stadium_metro",
+        "green_bengal_chemical",
+        "green_city_centre",
+        "green_central_park",
+        "karunamoyee_hub",
+        "sector_v_metro"
+      ],
+      "avg_segment_min": 2,
+      "fare_scheme": "green_line"
+    },
+    "orange_line_metro": {
+      "line_id": "orange_line_metro",
+      "name": "Orange Line Metro (New Garia–EM Bypass)",
+      "mode": "metro",
+      "frequency_min": 18,
+      "crowd_status": "Moderate",
+      "stops": [
+        "orange_kavi_subhash",
+        "orange_satyajit_ray",
+        "orange_jyotirindra_nandi",
+        "orange_kavi_sukanta",
+        "orange_hemanta_mukhopadhyay",
+        "orange_vip_bazar",
+        "orange_ritwik_ghatak",
+        "orange_barun_sengupta",
+        "orange_beleghata"
+      ],
+      "avg_segment_min": 2,
+      "fare_scheme": "orange_line"
+    },
+    "purple_line_metro": {
+      "line_id": "purple_line_metro",
+      "name": "Purple Line Metro (Joka–Majerhat)",
+      "mode": "metro",
+      "frequency_min": 20,
+      "crowd_status": "Moderate",
+      "stops": [
+        "purple_joka",
+        "purple_thakurpukur",
+        "purple_sakher_bazar",
+        "purple_behala_chowrasta",
+        "purple_behala_bazar",
+        "purple_taratala",
+        "purple_majerhat"
+      ],
+      "avg_segment_min": 2,
+      "fare_scheme": "purple_line"
+    },
+    "yellow_line_metro": {
+      "line_id": "yellow_line_metro",
+      "name": "Yellow Line Metro (Noapara–Airport)",
+      "mode": "metro",
+      "frequency_min": 15,
+      "crowd_status": "Moderate",
+      "stops": [
+        "blue_noapara",
+        "yellow_dum_dum_cantt",
+        "yellow_jessore_road",
+        "yellow_jai_hind"
+      ],
+      "avg_segment_min": 2,
+      "fare_scheme": "yellow_line"
+    },
+    "ferry_hooghly_cross": {
+      "line_id": "ferry_hooghly_cross",
+      "name": "WBTIDC Hooghly Launch Ferry",
+      "mode": "ferry",
+      "frequency_min": 12,
+      "crowd_status": "Low-Moderate",
+      "stops": [
+        "howrah_ghat",
+        "fairlie_ghat",
+        "babu_ghat"
+      ],
+      "avg_segment_min": 8,
+      "fare_scheme": "ferry_wbtidc"
+    },
+    "bus_s12_express": {
+      "line_id": "bus_s12_express",
+      "name": "WBTC S-12 / AC-12 Corridor",
+      "mode": "bus",
+      "frequency_min": 15,
+      "crowd_status": "High",
+      "stops": [
+        "howrah_station",
+        "esplanade_hub",
+        "sealdah_station",
+        "sector_v_metro",
+        "college_more_sector_v",
+        "new_town_biswa_bangla"
+      ],
+      "avg_segment_min": 11,
+      "fare_scheme": "bus_standard"
+    },
+    "bus_215a_corridor": {
+      "line_id": "bus_215a_corridor",
+      "name": "Route 215A Howrah–Salt Lake",
+      "mode": "bus",
+      "frequency_min": 10,
+      "crowd_status": "High",
+      "stops": [
+        "howrah_station",
+        "blue_mg_road",
+        "blue_girish_park",
+        "bidhannagar_station",
+        "green_city_centre",
+        "karunamoyee_hub",
+        "sector_v_metro"
+      ],
+      "avg_segment_min": 8,
+      "fare_scheme": "bus_standard"
+    },
+    "suburban_rail_eastern": {
+      "line_id": "suburban_rail_eastern",
+      "name": "Eastern Railway Suburban EMU",
+      "mode": "train",
+      "frequency_min": 8,
+      "crowd_status": "Severe Peak",
+      "stops": [
+        "sealdah_station",
+        "bidhannagar_station",
+        "dum_dum_station"
+      ],
+      "avg_segment_min": 7,
+      "fare_scheme": "suburban_rail"
+    },
+    "heritage_tram_24": {
+      "line_id": "heritage_tram_24",
+      "name": "Route 5 Heritage Tram (Shyambazar–Esplanade)",
+      "mode": "tram",
+      "frequency_min": 35,
+      "crowd_status": "Low",
+      "stops": [
+        "esplanade_hub",
+        "college_street",
+        "blue_shyambazar"
+      ],
+      "avg_segment_min": 16,
+      "fare_scheme": "tram_ctc"
+    },
+    "feeder_auto_ultadanga_sector_v": {
+      "line_id": "feeder_auto_ultadanga_sector_v",
+      "name": "Ultadanga–Sector V Shuttle Auto",
+      "mode": "auto",
+      "frequency_min": 3,
+      "crowd_status": "High",
+      "stops": [
+        "bidhannagar_station",
+        "karunamoyee_hub",
+        "college_more_sector_v",
+        "sector_v_metro"
+      ],
+      "avg_segment_min": 6,
+      "fare_scheme": "auto_shared"
+    },
+    "feeder_auto_newtown_sector_v": {
+      "line_id": "feeder_auto_newtown_sector_v",
+      "name": "New Town–Sector V Shared Auto / E-Shuttle",
+      "mode": "auto",
+      "frequency_min": 4,
+      "crowd_status": "Moderate",
+      "stops": [
+        "sector_v_metro",
+        "college_more_sector_v",
+        "new_town_biswa_bangla"
+      ],
+      "avg_segment_min": 6,
+      "fare_scheme": "auto_shared"
+    }
+  },
+  "walking_links": [
+    {
+      "from": "howrah_station",
+      "to": "howrah_ghat",
+      "walking_meters": 220,
+      "duration_min": 3,
+      "description": "Covered walkway from Howrah Terminal forecourt to Howrah Ferry Pier."
+    },
+    {
+      "from": "howrah_station",
+      "to": "howrah_maidan",
+      "walking_meters": 950,
+      "duration_min": 12,
+      "description": "G.T. Road connector to Howrah Maidan."
+    },
+    {
+      "from": "fairlie_ghat",
+      "to": "mahakaran_metro",
+      "walking_meters": 450,
+      "duration_min": 6,
+      "description": "Direct riverfront walk through BBD Bagh Strand Road."
+    },
+    {
+      "from": "babu_ghat",
+      "to": "esplanade_hub",
+      "walking_meters": 750,
+      "duration_min": 9,
+      "description": "Pedestrian promenade across Eden Gardens Road to Esplanade."
+    },
+    {
+      "from": "sector_v_metro",
+      "to": "college_more_sector_v",
+      "walking_meters": 450,
+      "duration_min": 6,
+      "description": "Footpath along Salt Lake Bypass South to College More."
+    },
+    {
+      "from": "college_street",
+      "to": "blue_central",
+      "walking_meters": 450,
+      "duration_min": 6,
+      "description": "Short walk via Eden Hospital / Medical College Rd to Central Metro."
+    },
+    {
+      "from": "college_street",
+      "to": "blue_mg_road",
+      "walking_meters": 620,
+      "duration_min": 8,
+      "description": "Walk west along Mahatma Gandhi Road to MG Road Metro (Blue Line)."
+    },
+    {
+      "from": "victoria_memorial",
+      "to": "blue_maidan",
+      "walking_meters": 820,
+      "duration_min": 10,
+      "description": "Walk north across Maidan grounds to Maidan Metro Station (Blue Line)."
+    },
+    {
+      "from": "victoria_memorial",
+      "to": "blue_rabindra_sadan",
+      "walking_meters": 740,
+      "duration_min": 9,
+      "description": "Walk south past St. Paul's Cathedral to Rabindra Sadan Metro (Blue Line)."
+    },
+    {
+      "from": "blue_shahid_khudiram",
+      "to": "orange_kavi_subhash",
+      "walking_meters": 1250,
+      "duration_min": 14,
+      "description": "Surface link between Shahid Khudiram (Blue) and Kavi Subhash (Orange)."
+    }
+  ]
+}

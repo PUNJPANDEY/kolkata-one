@@ -2,13 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   MapPin,
   Navigation,
-  Search,
   X,
   LocateFixed,
   Crosshair,
   Loader2,
   AlertCircle,
-  CheckCircle2,
 } from 'lucide-react';
 import { PlacePoint } from '../types';
 import {
@@ -79,7 +77,7 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
         if (res.error) setErrorMsg(res.error);
       } catch (err: any) {
         if (err?.name !== 'AbortError') {
-          setErrorMsg('Search failed. Check your connection or try Kolkata coordinates.');
+          setErrorMsg('Search failed. Check your connection or enter Kolkata coordinates.');
         }
       } finally {
         setLoading(false);
@@ -112,7 +110,7 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
       const gpsPlace = await detectCurrentLocation();
       if (!isWithinKolkataBounds(gpsPlace.coordinates)) {
         setErrorMsg(
-          'Your current GPS is outside Kolkata & Howrah. Please search any location within Kolkata.'
+          'Current GPS is outside Kolkata & Howrah. Search any location within Kolkata.'
         );
         return;
       }
@@ -168,44 +166,25 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
 
   return (
     <div ref={containerRef} className="relative w-full">
-      <div className="flex items-center justify-between mb-1.5">
-        <label className="text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider flex items-center gap-1.5">
+      <div
+        className="flex items-center gap-2 rounded-2xl border px-3 py-2 transition-all"
+        style={{
+          backgroundColor: 'var(--k1-bg-surface)',
+          borderColor: isOpen ? 'var(--k1-primary)' : 'var(--k1-border)',
+        }}
+      >
+        <div className="shrink-0">
           {isOrigin ? (
-            <MapPin className="w-3.5 h-3.5 text-[#06D6C8]" />
+            <LocateFixed className="w-4 h-4" style={{ color: 'var(--k1-ink)' }} />
           ) : (
-            <Navigation className="w-3.5 h-3.5 text-[#E14D43]" />
+            <MapPin className="w-4 h-4" style={{ color: 'var(--k1-primary)' }} />
           )}
-          <span>{label}</span>
-        </label>
+        </div>
 
-        {value && (
-          <span
-            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${
-              value.source === 'verified_hub'
-                ? 'bg-[#06D6C8]/15 text-[#06D6C8] border border-[#06D6C8]/30'
-                : value.source === 'gps'
-                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                  : 'bg-slate-800 text-slate-300 border border-slate-700'
-            }`}
-          >
-            <CheckCircle2 className="w-2.5 h-2.5" />
-            {value.source === 'verified_hub'
-              ? 'Verified Hub'
-              : value.source === 'gps'
-                ? 'GPS'
-                : value.source === 'map_pick'
-                  ? 'Map Pin'
-                  : value.source === 'coordinates'
-                    ? 'Coords'
-                    : 'OSM Kolkata'}
-          </span>
-        )}
-      </div>
-
-      {/* Main Input + Action Toolbar */}
-      <div className="flex items-stretch gap-1.5">
-        <div className="relative flex-1 min-w-0">
-          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="flex-1 min-w-0">
+          <div className="text-[10px] font-bold leading-none mb-0.5" style={{ color: 'var(--k1-text-muted)' }}>
+            {label}
+          </div>
           <input
             type="text"
             value={inputText}
@@ -225,91 +204,103 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
               setIsOpen(true);
             }}
             onKeyDown={handleKeyDown}
-            className={`w-full text-xs sm:text-sm font-semibold pl-9 pr-8 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 ${
-              value
-                ? 'bg-[#131F35] border-slate-600 text-[#F1F5F9] focus:ring-[#06D6C8]/40 focus:border-[#06D6C8]'
-                : 'bg-[#070D19] border-slate-700/90 text-[#F1F5F9] placeholder-[#64748B] focus:bg-[#131F35] focus:ring-[#06D6C8]/40 focus:border-[#06D6C8]'
-            }`}
+            className="w-full text-xs sm:text-sm font-bold bg-transparent focus:outline-none truncate"
+            style={{ color: 'var(--k1-text-primary)' }}
           />
-
-          {(inputText || loading) && (
-            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center">
-              {loading ? (
-                <Loader2 className="w-4 h-4 text-[#06D6C8] animate-spin" />
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  title="Clear location"
-                  aria-label="Clear location"
-                  className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-700/60"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          )}
         </div>
 
-        {/* Detect Current GPS Button */}
-        <button
-          type="button"
-          onClick={handleUseGps}
-          disabled={detectingGps}
-          title="Use current Kolkata GPS location"
-          aria-label="Use current GPS location"
-          className="px-3 rounded-xl border border-slate-700 bg-[#131F35] hover:border-[#06D6C8] text-slate-300 hover:text-[#06D6C8] transition-all flex items-center justify-center shrink-0 min-h-[44px]"
-        >
-          {detectingGps ? (
-            <Loader2 className="w-4 h-4 animate-spin text-[#06D6C8]" />
-          ) : (
-            <LocateFixed className="w-4 h-4" />
-          )}
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {loading ? (
+            <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--k1-primary)' }} />
+          ) : inputText ? (
+            <button
+              type="button"
+              onClick={handleClear}
+              title="Clear location"
+              aria-label="Clear location"
+              className="p-1.5 rounded-full hover:opacity-75 transition-opacity"
+              style={{ color: 'var(--k1-text-muted)' }}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          ) : null}
 
-        {/* Map Picker Toggle */}
-        {onToggleMapPick && (
           <button
             type="button"
-            onClick={onToggleMapPick}
-            title="Pick location on Kolkata map"
-            aria-label="Pick on map"
-            className={`px-3 rounded-xl border transition-all flex items-center justify-center shrink-0 min-h-[44px] ${
-              isPickingOnMap
-                ? 'bg-[#06D6C8] border-[#06D6C8] text-[#070D19] shadow-md shadow-[#06D6C8]/25'
-                : 'border-slate-700 bg-[#131F35] hover:border-slate-500 text-slate-300'
-            }`}
+            onClick={handleUseGps}
+            disabled={detectingGps}
+            title="Use current Kolkata GPS location"
+            aria-label="Use current GPS location"
+            className="p-1.5 rounded-lg border transition-colors"
+            style={{
+              backgroundColor: 'var(--k1-bg-elevated)',
+              borderColor: 'var(--k1-border)',
+              color: 'var(--k1-text-secondary)',
+            }}
           >
-            <Crosshair className="w-4 h-4" />
+            {detectingGps ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: 'var(--k1-primary)' }} />
+            ) : (
+              <Navigation className="w-3.5 h-3.5" />
+            )}
           </button>
-        )}
+
+          {onToggleMapPick && (
+            <button
+              type="button"
+              onClick={onToggleMapPick}
+              title="Pick location on Kolkata map"
+              aria-label="Pick on map"
+              className="p-1.5 rounded-lg border transition-colors"
+              style={{
+                backgroundColor: isPickingOnMap ? 'var(--k1-primary)' : 'var(--k1-bg-elevated)',
+                borderColor: isPickingOnMap ? 'var(--k1-primary)' : 'var(--k1-border)',
+                color: isPickingOnMap ? '#FFFFFF' : 'var(--k1-text-secondary)',
+              }}
+            >
+              <Crosshair className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Inline error / bounds warning */}
       {errorMsg && (
-        <div className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium text-amber-200 bg-[#F59E0B]/15 border border-[#F59E0B]/30 px-2.5 py-1.5 rounded-lg">
-          <AlertCircle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" />
+        <div
+          className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium px-2.5 py-1.5 rounded-xl border"
+          style={{
+            backgroundColor: 'var(--k1-amber-soft)',
+            borderColor: 'var(--k1-amber)',
+            color: 'var(--k1-text-primary)',
+          }}
+        >
+          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--k1-amber)' }} />
           <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* Autocomplete Suggestions Dropdown */}
       {isOpen && (
-        <div className="absolute left-0 right-0 mt-1.5 bg-[#0D1627] rounded-2xl border border-slate-700 shadow-2xl z-50 max-h-72 overflow-y-auto divide-y divide-slate-800 k1-animate-modal">
+        <div
+          className="absolute left-0 right-0 mt-1.5 rounded-2xl border shadow-2xl z-50 max-h-72 overflow-y-auto divide-y k1-animate-modal"
+          style={{
+            backgroundColor: 'var(--k1-bg-surface)',
+            borderColor: 'var(--k1-border)',
+            boxShadow: 'var(--k1-shadow-card)',
+          }}
+        >
           {loading && results.length === 0 && (
-            <div className="p-4 text-xs text-[#94A3B8] flex items-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin text-[#06D6C8]" />
+            <div className="p-4 text-xs flex items-center gap-2" style={{ color: 'var(--k1-text-secondary)' }}>
+              <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--k1-primary)' }} />
               <span>Searching Kolkata hubs & streets...</span>
             </div>
           )}
 
           {!loading && results.length === 0 && inputText.trim().length >= 2 && (
-            <div className="p-4 text-xs text-[#94A3B8] space-y-1">
-              <div className="font-semibold text-[#F1F5F9]">
+            <div className="p-4 text-xs space-y-1" style={{ color: 'var(--k1-text-secondary)' }}>
+              <div className="font-bold" style={{ color: 'var(--k1-text-primary)' }}>
                 No Kolkata locations found for "{inputText}"
               </div>
-              <p className="text-[11px] text-[#64748B]">
-                Try a Kolkata neighbourhood or street (e.g. "Behala, Kolkata", "Shyambazar"), enter coordinates, or click the crosshair to pin on the map.
+              <p className="text-[11px]" style={{ color: 'var(--k1-text-muted)' }}>
+                Try a Kolkata neighbourhood (e.g. "Behala, Kolkata", "Shyambazar"), coordinates, or tap the map pin icon.
               </p>
             </div>
           )}
@@ -322,24 +313,28 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
                 type="button"
                 onClick={() => handleSelect(item)}
                 onMouseEnter={() => setHighlightIndex(idx)}
-                className={`w-full text-left px-3.5 py-2.5 flex items-start justify-between gap-3 transition-colors ${
-                  isHighlighted ? 'bg-[#131F35]' : 'hover:bg-[#131F35]/70'
-                }`}
+                className="w-full text-left px-3.5 py-2.5 flex items-start justify-between gap-3 transition-colors"
+                style={{
+                  backgroundColor: isHighlighted ? 'var(--k1-bg-elevated)' : 'transparent',
+                  borderColor: 'var(--k1-border)',
+                }}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs sm:text-sm font-bold text-[#F1F5F9] truncate">
+                  <div className="text-xs sm:text-sm font-bold truncate" style={{ color: 'var(--k1-text-primary)' }}>
                     {item.name}
                   </div>
-                  <div className="text-[11px] text-[#94A3B8] truncate mt-0.5">
+                  <div className="text-[11px] truncate mt-0.5" style={{ color: 'var(--k1-text-muted)' }}>
                     {item.subtitle || `${item.coordinates.lat.toFixed(4)}, ${item.coordinates.lng.toFixed(4)}`}
                   </div>
                 </div>
                 <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 mt-0.5 ${
-                    item.source === 'verified_hub'
-                      ? 'bg-[#06D6C8]/15 text-[#06D6C8] border border-[#06D6C8]/30'
-                      : 'bg-slate-800 text-slate-300 border border-slate-700'
-                  }`}
+                  className="text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 mt-0.5"
+                  style={{
+                    backgroundColor:
+                      item.source === 'verified_hub' ? 'var(--k1-primary-soft)' : 'var(--k1-bg-elevated)',
+                    color:
+                      item.source === 'verified_hub' ? 'var(--k1-primary)' : 'var(--k1-text-secondary)',
+                  }}
                 >
                   {item.source === 'verified_hub' ? 'Transit Hub' : 'Place'}
                 </span>

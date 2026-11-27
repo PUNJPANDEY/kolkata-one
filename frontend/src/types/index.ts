@@ -126,6 +126,13 @@ export interface TransitLeg {
   status_label: DataConfidence;
   geometry?: [number, number][];
   steps?: NavigationStep[];
+  route_number?: string;
+  direction?: string;
+  stop_count?: number;
+  operator?: string;
+  service_category?: string;
+  boarding_stop_distance_m?: number;
+  alighting_stop_distance_m?: number;
 }
 
 export interface JourneyOption {

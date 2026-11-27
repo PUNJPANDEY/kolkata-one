@@ -1,279 +1,205 @@
 """
-Journey Intelligence Score (JIS) Engine & Explainable Recommendation System.
+Journey Intelligence Score (JIS) Multi-Criteria Engine for KOLKATA ONE.
 TEAM AKYA | ONE CITY. CONNECTED MOVEMENT.
 """
-from typing import List, Dict, Any, Tuple
-from models.schemas import JourneyOption, JourneyPreference
+from typing import Dict, Any, List, Tuple
+from models.schemas import JourneyOption, TransitLeg, FareDetails
 
-
-# User preference weight matrix as per system specifications:
-# Time, Cost, Walking, Transfers
 PREFERENCE_WEIGHTS: Dict[str, Dict[str, float]] = {
-    JourneyPreference.FASTEST: {
-        "time": 0.50,
-        "cost": 0.15,
-        "walking": 0.15,
-        "transfers": 0.20
-    },
-    JourneyPreference.CHEAPEST: {
-        "time": 0.15,
-        "cost": 0.50,
-        "walking": 0.15,
-        "transfers": 0.20
-    },
-    JourneyPreference.LEAST_WALKING: {
-        "time": 0.15,
-        "cost": 0.15,
-        "walking": 0.50,
-        "transfers": 0.20
-    },
-    JourneyPreference.FEWEST_TRANSFERS: {
-        "time": 0.20,
-        "cost": 0.15,
-        "walking": 0.15,
-        "transfers": 0.50
-    },
-    JourneyPreference.BEST_OVERALL: {
-        "time": 0.30,
-        "cost": 0.25,
-        "walking": 0.20,
-        "transfers": 0.25
-    }
+    "Fastest": {"duration": 0.52, "cost": 0.14, "walking": 0.14, "transfers": 0.20},
+    "Cheapest": {"duration": 0.14, "cost": 0.52, "walking": 0.14, "transfers": 0.20},
+    "Least Walking": {"duration": 0.15, "cost": 0.15, "walking": 0.50, "transfers": 0.20},
+    "Fewest Transfers": {"duration": 0.20, "cost": 0.15, "walking": 0.15, "transfers": 0.50},
+    "Best Overall": {"duration": 0.34, "cost": 0.24, "walking": 0.18, "transfers": 0.24},
 }
 
 
 class JISScoringEngine:
-    """
-    Computes normalized multi-criteria Journey Intelligence Scores (JIS)
-    and produces explainable, transparent recommendation narratives.
-    """
-
-    @classmethod
+    @staticmethod
     def score_and_rank_journeys(
-        cls,
         raw_journeys: List[Dict[str, Any]],
-        preference: str = JourneyPreference.BEST_OVERALL
+        preference: str = "Best Overall",
     ) -> Tuple[List[JourneyOption], str]:
         if not raw_journeys:
-            return [], "No journey alternatives available for this origin and destination."
+            return [], "No multimodal paths discovered between the selected locations."
 
-        # Canonicalize preference
-        weights = PREFERENCE_WEIGHTS.get(preference, PREFERENCE_WEIGHTS[JourneyPreference.BEST_OVERALL])
+        weights = PREFERENCE_WEIGHTS.get(preference, PREFERENCE_WEIGHTS["Best Overall"])
 
-        # Find min and max bounds for normalization across the candidate set
-        durations = [j["total_duration_minutes"] for j in raw_journeys]
-        costs = [j["total_fare_inr"] for j in raw_journeys]
-        walkings = [j["total_walking_meters"] for j in raw_journeys]
-        transfers = [j["total_transfers"] for j in raw_journeys]
+        max_dur = max(max(j["total_duration_minutes"] for j in raw_journeys), 15)
+        max_cost = max(max(j["total_fare_inr"] for j in raw_journeys), 30.0)
+        # Anchor max_walk at >=1200m so an ordinary 300-600m Metro walk is never crushed to 0/100
+        max_walk = max(max(j["total_walking_meters"] for j in raw_journeys), 1200)
+        max_transfers = max(max(j["total_transfers"] for j in raw_journeys), 2)
 
-        min_dur, max_dur = min(durations), max(durations)
-        min_cost, max_cost = min(costs), max(costs)
-        min_walk, max_walk = min(walkings), max(walkings)
-        min_trans, max_trans = min(transfers), max(transfers)
-
-        scored_list = []
+        scored_results: List[Dict[str, Any]] = []
 
         for j in raw_journeys:
-            # Outlier-resistant ratio normalization for cost/time (lower is better: 1.0 = best)
-            # Prevents a high-fare taxi outlier from compressing ₹15 vs ₹20 transit comparisons.
-            def normalize_cost_metric(val: float, v_min: float, v_max: float) -> float:
-                if v_max == v_min:
-                    return 1.0
-                if v_min > 0 and val > 0:
-                    return max(0.0, min(1.0, v_min / val))
-                return 1.0 - ((val - v_min) / (v_max - v_min))
+            dur = j["total_duration_minutes"]
+            cost = j["total_fare_inr"]
+            walk = j["total_walking_meters"]
+            trans = j["total_transfers"]
+            modes = j["primary_modes"]
+            is_unverified = bool(j.get("_unverified", False))
 
-            norm_time = normalize_cost_metric(j["total_duration_minutes"], min_dur, max_dur)
-            norm_cost = normalize_cost_metric(j["total_fare_inr"], min_cost, max_cost)
-            norm_walk = normalize_cost_metric(j["total_walking_meters"], min_walk, max_walk)
-            norm_trans = normalize_cost_metric(j["total_transfers"], min_trans, max_trans)
+            dur_norm = 100.0 - ((dur / max_dur) * 75.0) if max_dur > 0 else 100.0
+            cost_norm = 100.0 - ((cost / max_cost) * 78.0) if max_cost > 0 else 100.0
+            walk_norm = 100.0 - ((walk / max_walk) * 65.0) if max_walk > 0 else 100.0
+            trans_norm = max(0.0, 100.0 - (trans / max_transfers) * 70.0) if max_transfers > 0 else 100.0
 
-            # Weighted sum in [0.0, 1.0], scaled to 100-point scale
-            raw_score = (
-                norm_time * weights["time"] +
-                norm_cost * weights["cost"] +
-                norm_walk * weights["walking"] +
-                norm_trans * weights["transfers"]
+            jis_score = (
+                weights["duration"] * dur_norm
+                + weights["cost"] * cost_norm
+                + weights["walking"] * walk_norm
+                + weights["transfers"] * trans_norm
             )
 
-            # Scale and clamp between 35.0 and 98.0 for realistic UX presentation
-            final_score = round(35.0 + (raw_score * 63.0), 1)
+            # Balanced Best Overall realism adjustments:
+            # 1) Dedicated right-of-way rapid transit (Metro / Ferry) avoids surface jam variability
+            if preference == "Best Overall":
+                if "metro" in modes:
+                    jis_score += 9.0
+                elif "ferry" in modes:
+                    jis_score += 5.0
+                elif "taxi" in modes:
+                    jis_score -= 10.0
+                # Never allow an unverified generic surface bus guess to outrank verified routes
+                if is_unverified:
+                    jis_score -= 14.0
+            elif is_unverified:
+                jis_score -= 8.0
 
-            scored_list.append({
-                "data": j,
-                "score": final_score,
-                "norm_time": norm_time,
-                "norm_cost": norm_cost,
-                "norm_walk": norm_walk,
-                "norm_trans": norm_trans
-            })
+            jis_score = round(min(99.5, max(5.0, jis_score)), 1)
+            scored_results.append({**j, "jis_score": jis_score})
 
-        # Rank descending by JIS score
-        scored_list.sort(key=lambda x: x["score"], reverse=True)
+        # Sort primarily by strict preference guarantee when Fastest or Cheapest is active
+        if preference == "Fastest":
+            scored_results.sort(key=lambda x: (x["total_duration_minutes"], -x["jis_score"], x["total_fare_inr"]))
+        elif preference == "Cheapest":
+            scored_results.sort(key=lambda x: (x["total_fare_inr"], x["total_duration_minutes"], -x["jis_score"]))
+        elif preference == "Least Walking":
+            scored_results.sort(key=lambda x: (x["total_walking_meters"], -x["jis_score"], x["total_duration_minutes"]))
+        elif preference == "Fewest Transfers":
+            scored_results.sort(key=lambda x: (x["total_transfers"], -x["jis_score"], x["total_duration_minutes"]))
+        else:
+            scored_results.sort(key=lambda x: (-x["jis_score"], x["total_duration_minutes"], x["total_fare_inr"]))
 
-        # Generate structured explanations and options
+        min_dur = min(r["total_duration_minutes"] for r in scored_results)
+        min_fare = min(r["total_fare_inr"] for r in scored_results)
+        min_walk = min(r["total_walking_meters"] for r in scored_results)
+        min_trans = min(r["total_transfers"] for r in scored_results)
+
         journey_options: List[JourneyOption] = []
-        top_option = scored_list[0]
+        for idx, r in enumerate(scored_results):
+            rank = idx + 1
+            is_rec = rank == 1
 
-        for rank_idx, item in enumerate(scored_list, start=1):
-            d = item["data"]
-            is_winner = (rank_idx == 1)
+            advs: List[str] = []
+            if r["total_duration_minutes"] == min_dur:
+                advs.append(f"Fastest option ({min_dur} min)")
+            if r["total_fare_inr"] == min_fare:
+                advs.append(f"Lowest fare (₹{int(min_fare) if min_fare == int(min_fare) else min_fare})")
+            if r["total_walking_meters"] <= min_walk + 50:
+                advs.append("Minimal walking distance")
+            if r["total_transfers"] == 0:
+                advs.append("Direct single-vehicle trip")
+            if "metro" in r["primary_modes"]:
+                advs.append("Grade-separated Metro avoids surface road congestion")
+            elif "ferry" in r["primary_modes"]:
+                advs.append("Scenic traffic-free Hooghly river crossing")
+            if not advs:
+                advs.append("Balanced cost and travel speed")
 
-            advantages, disadvantages, reason, sacrifices = cls._generate_explanation(
-                item=item,
-                all_items=scored_list,
-                preference=preference,
-                is_winner=is_winner
-            )
+            disadvs: List[str] = []
+            if r["total_walking_meters"] > 750:
+                disadvs.append(f"Includes {r['total_walking_meters']}m total walk")
+            if r["total_transfers"] >= 2:
+                disadvs.append(f"Requires {r['total_transfers']} vehicle transfers")
+            if r["total_fare_inr"] > min_fare * 2.5 and r["total_fare_inr"] > 60:
+                disadvs.append("Higher out-of-pocket fare")
+            if r.get("_unverified"):
+                disadvs.append("Route number not verified in bus DB")
+            if not disadvs:
+                disadvs.append("Standard Kolkata peak-hour headway applies")
 
-            leg_dist_sum = sum(getattr(l, "distance_meters", 0) or 0 for l in d["legs"])
-            total_distance_m = d.get("total_distance_meters") or leg_dist_sum
+            sacrifices = []
+            if r["total_duration_minutes"] > min_dur + 4:
+                sacrifices.append(f"+{r['total_duration_minutes'] - min_dur} min slower than fastest")
+            if r["total_fare_inr"] > min_fare:
+                sacrifices.append(f"+₹{int(round(r['total_fare_inr'] - min_fare))} vs cheapest")
+            if r["total_walking_meters"] > min_walk + 100:
+                sacrifices.append(f"+{r['total_walking_meters'] - min_walk}m extra walk")
+            sac_text = " • ".join(sacrifices) if sacrifices else "Optimal trade-off across speed, cost, and reliability"
 
-            opt = JourneyOption(
-                route_id=d["route_id"],
-                title=d["title"],
-                summary=d["summary"],
-                primary_modes=d["primary_modes"],
-                total_duration_minutes=d["total_duration_minutes"],
-                total_fare_inr=d["total_fare_inr"],
-                fare_details=d.get("fare_details"),
-                total_walking_meters=d["total_walking_meters"],
-                total_distance_meters=total_distance_m,
-                total_transfers=d["total_transfers"],
-                jis_score=item["score"],
-                rank=rank_idx,
-                is_recommended=is_winner,
-                recommendation_reason=reason,
-                advantages=advantages,
-                disadvantages=disadvantages,
-                sacrifices=sacrifices,
-                legs=d["legs"],
-                corridor_type=d.get("corridor_type", "Multimodal Corridor"),
-                environmental_impact="Zero Direct Emissions (Electric Rail)" if all(m in ["metro", "tram", "train", "walking"] for m in d["primary_modes"]) else "Standard Urban Transit",
-                data_confidence=d.get("data_confidence", "VERIFIED")
-            )
-            journey_options.append(opt)
-
-        executive_summary = (
-            f"Under your '{preference}' preference, {top_option['data']['title']} achieved the highest "
-            f"Journey Intelligence Score ({top_option['score']}/100). {journey_options[0].recommendation_reason}"
-        )
-
-        return journey_options, executive_summary
-
-    @classmethod
-    def _generate_explanation(
-        cls,
-        item: Dict[str, Any],
-        all_items: List[Dict[str, Any]],
-        preference: str,
-        is_winner: bool
-    ) -> Tuple[List[str], List[str], str, str]:
-        d = item["data"]
-        dur = d["total_duration_minutes"]
-        fare = d["total_fare_inr"]
-        walk = d["total_walking_meters"]
-        trans = d["total_transfers"]
-
-        # Benchmarks
-        fastest_item = min(all_items, key=lambda x: x["data"]["total_duration_minutes"])
-        cheapest_item = min(all_items, key=lambda x: x["data"]["total_fare_inr"])
-        least_walk_item = min(all_items, key=lambda x: x["data"]["total_walking_meters"])
-        min_trans_item = min(all_items, key=lambda x: x["data"]["total_transfers"])
-
-        advantages = []
-        disadvantages = []
-
-        # Evaluate time
-        if dur == fastest_item["data"]["total_duration_minutes"]:
-            advantages.append(f"Fastest option on the corridor ({dur} mins total).")
-        elif dur - fastest_item["data"]["total_duration_minutes"] <= 10:
-            advantages.append(f"Competitive transit duration ({dur} mins).")
-        else:
-            disadvantages.append(f"Takes {dur - fastest_item['data']['total_duration_minutes']} mins longer than the quickest alternative.")
-
-        # Evaluate cost
-        if fare == cheapest_item["data"]["total_fare_inr"]:
-            advantages.append(f"Lowest estimated fare (₹{fare:.0f}).")
-        elif fare - cheapest_item["data"]["total_fare_inr"] <= 10:
-            advantages.append(f"Economical fare at ₹{fare:.0f}.")
-        else:
-            disadvantages.append(f"Cost is ₹{fare - cheapest_item['data']['total_fare_inr']:.0f} higher than the cheapest budget alternative.")
-
-        # Evaluate walking
-        if walk == least_walk_item["data"]["total_walking_meters"]:
-            advantages.append(f"Minimum pedestrian effort ({walk}m total walking).")
-        elif walk <= 300:
-            advantages.append(f"Very light walking footprint ({walk}m).")
-        else:
-            disadvantages.append(f"Requires {walk}m of walking between stops and platforms.")
-
-        # Evaluate transfers
-        if trans == 0:
-            advantages.append("Seamless 0-transfer single vehicle trip.")
-        elif trans == 1:
-            advantages.append("Only 1 straightforward vehicle transfer.")
-        else:
-            disadvantages.append(f"Requires {trans} transit transfers along the corridor.")
-
-        # Recommendation Rationale
-        if is_winner:
-            if preference == JourneyPreference.FASTEST:
-                reason = (
-                    f"Selected as the #1 route because it minimizes commute time to {dur} minutes. "
-                    f"Prioritizes high-speed right-of-way transit."
-                )
-                sacrifices = (
-                    f"Compared to budget road transit, you pay ₹{fare - cheapest_item['data']['total_fare_inr']:.0f} extra, "
-                    f"but save {cheapest_item['data']['total_duration_minutes'] - dur} minutes of road congestion."
-                ) if fare > cheapest_item["data"]["total_fare_inr"] else "Optimal on both speed and convenience."
-
-            elif preference == JourneyPreference.CHEAPEST:
-                reason = (
-                    f"Selected as the top route because it offers the lowest out-of-pocket travel fare of ₹{fare:.0f}. "
-                    f"Ideal for budget-conscious daily commuters."
-                )
-                sacrifices = (
-                    f"You sacrifice {dur - fastest_item['data']['total_duration_minutes']} minutes compared to the rapid metro alternative "
-                    f"in exchange for paying only ₹{fare:.0f}."
-                ) if dur > fastest_item["data"]["total_duration_minutes"] else "No sacrifices: top economy with rapid speed."
-
-            elif preference == JourneyPreference.LEAST_WALKING:
-                reason = (
-                    f"Selected because it requires only {walk}m of walking, maximizing accessibility and comfort."
-                )
-                sacrifices = (
-                    f"May involve a slightly longer transit wait or ₹{fare - cheapest_item['data']['total_fare_inr']:.0f} fare difference "
-                    f"to keep walking minimal."
-                )
-
-            elif preference == JourneyPreference.FEWEST_TRANSFERS:
-                reason = (
-                    f"Recommended because it eliminates transfer friction with {trans} transfers. "
-                    f"Board once and travel directly to your destination stop."
-                )
-                sacrifices = (
-                    f"Takes {dur - fastest_item['data']['total_duration_minutes']} mins more than multi-modal express transfers."
-                    if dur > fastest_item["data"]["total_duration_minutes"] else "Zero transfers without sacrificing speed."
-                )
-
-            else:  # BEST_OVERALL
-                reason = (
-                    f"Recommended as the Best Overall balance: fast {dur}-minute transit, affordable ₹{fare:.0f} fare, "
-                    f"and only {trans} transfer."
-                )
-                sacrifices = (
-                    f"Well-balanced compromise across time, cost and effort without extreme penalties."
-                )
-        else:
+            fd = r.get("fare_details")
+            fare_label = "Official" if (fd and fd.get("fare_type") == "official") else "Estimated"
             reason = (
-                f"Ranked as an alternative option. Offers distinct trade-offs between duration ({dur} min) "
-                f"and fare (₹{fare:.0f})."
+                f"Ranked #{rank} for {preference} (JIS {r['jis_score']}/100): {r['summary']}. "
+                f"Total ~{r['total_duration_minutes']} min, ₹{int(round(r['total_fare_inr']))} ({fare_label}), "
+                f"{r['total_transfers']} transfer{'s' if r['total_transfers'] != 1 else ''}, {r['total_walking_meters']}m walk."
             )
-            sacrifices = f"Trade-offs compared to the top recommendation: duration difference of {dur - top_dur(all_items)} mins."
 
-        return advantages, disadvantages, reason, sacrifices
+            typed_legs = [
+                TransitLeg(
+                    leg_id=lg["leg_id"],
+                    mode=lg["mode"],
+                    line_name=lg["line_name"],
+                    from_stop=lg["from_stop"],
+                    to_stop=lg["to_stop"],
+                    from_coordinates=lg["from_coordinates"],
+                    to_coordinates=lg["to_coordinates"],
+                    duration_minutes=lg["duration_minutes"],
+                    fare_inr=lg["fare_inr"],
+                    fare_details=FareDetails(**lg["fare_details"]) if lg.get("fare_details") else None,
+                    walking_meters=lg["walking_meters"],
+                    distance_meters=lg.get("distance_meters", 0),
+                    instructions=lg["instructions"],
+                    intermediate_stops=lg.get("intermediate_stops", []),
+                    schedule_frequency_min=lg["schedule_frequency_min"],
+                    crowd_status=lg["crowd_status"],
+                    status_label=lg.get("status_label", "VERIFIED"),
+                    geometry=lg.get("geometry"),
+                    route_number=lg.get("route_number"),
+                    direction=lg.get("direction"),
+                    stop_count=lg.get("stop_count"),
+                    operator=lg.get("operator"),
+                    service_category=lg.get("service_category"),
+                    boarding_stop_distance_m=lg.get("boarding_stop_distance_m"),
+                    alighting_stop_distance_m=lg.get("alighting_stop_distance_m"),
+                )
+                for lg in r["legs"]
+            ]
 
+            journey_options.append(
+                JourneyOption(
+                    route_id=r["route_id"],
+                    title=r["title"],
+                    summary=r["summary"],
+                    primary_modes=r["primary_modes"],
+                    total_duration_minutes=r["total_duration_minutes"],
+                    total_fare_inr=r["total_fare_inr"],
+                    fare_details=FareDetails(**fd) if fd else None,
+                    total_walking_meters=r["total_walking_meters"],
+                    total_distance_meters=r["total_distance_meters"],
+                    total_transfers=r["total_transfers"],
+                    jis_score=r["jis_score"],
+                    rank=rank,
+                    is_recommended=is_rec,
+                    recommendation_reason=reason,
+                    advantages=advs,
+                    disadvantages=disadvs,
+                    sacrifices=sac_text,
+                    legs=typed_legs,
+                    corridor_type=r["corridor_type"],
+                    environmental_impact=r["environmental_impact"],
+                    data_confidence=r["data_confidence"],
+                )
+            )
 
-def top_dur(items: List[Dict[str, Any]]) -> int:
-    return items[0]["data"]["total_duration_minutes"] if items else 0
+        best = journey_options[0]
+        exec_summary = (
+            f"Recommended for '{preference}': {best.title} — "
+            f"{best.total_duration_minutes} min • ₹{int(round(best.total_fare_inr))} "
+            f"({best.fare_details.fare_type.upper() if best.fare_details else 'EST'}) • "
+            f"{best.total_transfers} transfer{'s' if best.total_transfers != 1 else ''}."
+        )
+        return journey_options, exec_summary

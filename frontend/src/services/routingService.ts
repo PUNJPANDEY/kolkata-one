@@ -1,403 +1,2140 @@
-import transitNetworkRaw from '../data/transitNetwork.json';
+/**
+ * KOLKATA ONE — Unified Multimodal Routing, Authoritative Metro Solver,
+ * Verified Bus Route/Stop Matcher, Mode Feasibility, & JIS Scorer (Client + Netlify Parity).
+ * TEAM AKYA | ONE CITY. CONNECTED MOVEMENT.
+ */
+import kolkataHubsRaw from '../data/kolkataHubs.json';
+import networkRaw from '../data/transitNetwork.json';
+import metroRaw from '../data/kolkataMetro.json';
+import busRaw from '../data/kolkataBuses.json';
 import {
   Coordinates,
   FareDetails,
   JourneyOption,
   LocationItem,
   ModeFeasibilityItem,
-  NavigationStep,
   PlacePoint,
   PlanJourneyResponse,
   SurroundingStop,
   TransitLeg,
   TransitMode,
 } from '../types';
-import { isWithinKolkataBounds, VERIFIED_KOLKATA_HUBS } from './locationService';
-import { haversineMeters } from './routeProgress';
+import { isWithinKolkataBounds } from './locationService';
 
-interface RawLine {
+const VERIFIED_HUBS = kolkataHubsRaw as LocationItem[];
+
+interface MetroStationEntry {
   id: string;
   name: string;
-  mode: TransitMode;
+  line_id: string;
+  line_name: string;
+  short_line: string;
+  lat: number;
+  lng: number;
+  zone: string;
+  order: number;
+  km_from_start: number;
+  aliases: string[];
+  status: string;
+}
+
+interface MetroLineEntry {
+  line_id: string;
+  name: string;
+  short_name: string;
+  color: string;
+  status: string;
+  frequency_min: number;
+  fare_scheme: string;
+  speed_kmh: number;
+  dwell_min_per_stop: number;
+  status_note: string;
+  station_ids: string[];
+  termini: { forward: string; backward: string };
+}
+
+interface MetroInterchangeEntry {
+  from_station: string;
+  to_station: string;
+  walk_meters: number;
+  walk_minutes: number;
+  same_system_transfer: boolean;
+  note: string;
+}
+
+interface BusStopEntry {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  zone: string;
+  source: string;
+  near_metro_ids?: string[];
+}
+
+interface BusRouteEntry {
+  id: string;
+  route_number: string;
+  variant: string;
+  service_type: string;
   operator: string;
-  fare?: number;
-  flat_fare?: number;
-  base_fare?: number;
-  max_fare?: number;
-  frequency_peak_min?: number;
-  frequency_min?: number;
-  stops: string[];
-  travel_times_between_stops_min: Record<string, number>;
+  direction: string;
+  from_stop_name: string;
+  to_stop_name: string;
+  stop_ids: string[];
+  distance_km: number;
+  frequency_min: number;
+  fare_rule: string;
+  confidence: string;
+  osm_relation_id: number;
+  last_verified: string;
 }
 
-interface RawWalkingLink {
-  from: string;
-  to: string;
-  distance_meters: number;
-  duration_min: number;
-  fare: number;
-  instruction: string;
-}
-
-const NETWORK = transitNetworkRaw as {
-  lines: Record<string, RawLine>;
-  walking_links: RawWalkingLink[];
+const METRO_DATA = metroRaw as {
+  meta: {
+    source: string;
+    last_verified: string;
+    fare_slabs: Record<string, { max_km: number; fare_inr: number }[]>;
+  };
+  lines: MetroLineEntry[];
+  stations: Record<string, MetroStationEntry>;
+  interchanges: MetroInterchangeEntry[];
 };
 
-const HUB_MAP = new Map<string, LocationItem>(
-  VERIFIED_KOLKATA_HUBS.map((h) => [h.id, h])
+const BUS_DATA = busRaw as {
+  meta: {
+    source: string;
+    last_verified: string;
+    fare_rules: Record<
+      string,
+      {
+        label: string;
+        slabs_km: number[][];
+        extra_per_4km_inr?: number;
+        extra_per_3km_inr?: number;
+        extra_per_6km_inr?: number;
+        min_est_range_offset: number;
+        fare_type: string;
+        note: string;
+      }
+    >;
+  };
+  stops: Record<string, BusStopEntry>;
+  routes: BusRouteEntry[];
+};
+
+const NETWORK = networkRaw as {
+  lines: Record<
+    string,
+    {
+      line_id: string;
+      name: string;
+      mode: TransitMode;
+      frequency_min: number;
+      crowd_status: string;
+      stops: string[];
+      avg_segment_min: number;
+      fare_scheme: string;
+    }
+  >;
+  walking_links: {
+    from: string;
+    to: string;
+    walking_meters: number;
+    duration_min: number;
+    description: string;
+  }[];
+};
+
+const DATA_VERIFIED_DATE = METRO_DATA.meta.last_verified || '2026-11-26';
+const METRO_LINES_BY_ID: Record<string, MetroLineEntry> = Object.fromEntries(
+  METRO_DATA.lines.map((l) => [l.line_id, l])
 );
 
-const WEIGHTS: Record<
-  string,
-  { time: number; cost: number; walking: number; transfers: number }
-> = {
-  Fastest: { time: 0.5, cost: 0.15, walking: 0.15, transfers: 0.2 },
-  Cheapest: { time: 0.15, cost: 0.5, walking: 0.15, transfers: 0.2 },
-  'Least Walking': { time: 0.15, cost: 0.15, walking: 0.5, transfers: 0.2 },
-  'Fewest Transfers': { time: 0.2, cost: 0.15, walking: 0.15, transfers: 0.5 },
-  'Best Overall': { time: 0.3, cost: 0.25, walking: 0.2, transfers: 0.25 },
-};
+const STOP_TO_BUS_ROUTES: Map<string, [number, number][]> = (() => {
+  const map = new Map<string, [number, number][]>();
+  BUS_DATA.routes.forEach((rt, ridx) => {
+    rt.stop_ids.forEach((sid, pos) => {
+      const list = map.get(sid);
+      if (list) list.push([ridx, pos]);
+      else map.set(sid, [[ridx, pos]]);
+    });
+  });
+  return map;
+})();
 
-interface OsrmRouteResult {
-  distanceMeters: number;
-  durationMinutes: number;
-  geometry: [number, number][];
-  steps: NavigationStep[];
+function toRad(deg: number): number {
+  return (deg * Math.PI) / 180;
 }
 
-function formatOsrmInstruction(step: any): string {
-  const maneuver = step?.maneuver || {};
-  const type = String(maneuver.type || 'continue');
-  const modifier = maneuver.modifier ? ` ${maneuver.modifier}` : '';
-  const road = step?.name ? ` onto ${step.name}` : '';
-  if (type === 'depart') return `Head${modifier}${road || ' forward'}`;
-  if (type === 'arrive') return `Arrive at ${step?.name || 'destination'}`;
-  if (type === 'roundabout' || type === 'rotary') {
-    const exit = maneuver.exit ? ` (take exit ${maneuver.exit})` : '';
-    return `Enter roundabout${exit}${road}`;
-  }
-  const verb = type === 'turn' ? `Turn${modifier}` : `${type}${modifier}`;
-  return `${verb.charAt(0).toUpperCase() + verb.slice(1)}${road}`;
+export function haversineMetersCoords(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const p1 = toRad(lat1);
+  const p2 = toRad(lat2);
+  const dp = toRad(lat2 - lat1);
+  const dl = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dp / 2) * Math.sin(dp / 2) +
+    Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/**
- * Queries public OSRM OpenStreetMap routing engine (no API key required) with in-memory caching.
- * Returns null if unreachable or if no route exists (sets noRoute=true).
- */
-const OSRM_CACHE = new Map<string, { route: OsrmRouteResult | null; noRoute: boolean }>();
-
-async function fetchOsrmRoute(
-  from: Coordinates,
-  to: Coordinates,
-  profile: 'driving' | 'foot',
-  mode: TransitMode,
-  lineName: string
-): Promise<{ route: OsrmRouteResult | null; noRoute: boolean }> {
-  const cacheKey = `${profile}:${from.lat.toFixed(4)},${from.lng.toFixed(4)}->${to.lat.toFixed(4)},${to.lng.toFixed(4)}`;
-  const cached = OSRM_CACHE.get(cacheKey);
-  if (cached) {
-    if (!cached.route) return cached;
-    return {
-      noRoute: false,
-      route: {
-        ...cached.route,
-        steps: cached.route.steps.map((s) => ({ ...s, mode, line_name: lineName })),
-      },
-    };
+export function calculateKolkataMetroFare(distanceKm: number, lineId = 'blue_line_metro'): number {
+  const slabs = METRO_DATA.meta.fare_slabs;
+  const scheme = METRO_LINES_BY_ID[lineId]?.fare_scheme || (slabs[lineId] ? lineId : 'blue_line');
+  const rules = slabs[scheme] || slabs.blue_line;
+  const d = Math.max(0.2, distanceKm);
+  for (const row of rules) {
+    if (d <= row.max_km) return row.fare_inr;
   }
+  return rules[rules.length - 1].fare_inr;
+}
 
-  const url =
-    `https://router.project-osrm.org/route/v1/${profile}/` +
-    `${from.lng},${from.lat};${to.lng},${to.lat}` +
-    `?overview=full&geometries=geojson&steps=true`;
-
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timer);
-
-    if (!res.ok) return { route: null, noRoute: false };
-    const data = await res.json();
-    if (data?.code === 'NoRoute' || data?.code === 'NoSegment') {
-      const noRes = { route: null, noRoute: true };
-      OSRM_CACHE.set(cacheKey, noRes);
-      return noRes;
+export function calculateKolkataBusFare(
+  distanceKm: number,
+  fareRule = 'wb_ordinary_bus'
+): { mid: number; min: number; max: number } {
+  const d = Math.max(0.5, distanceKm);
+  const rules = BUS_DATA.meta.fare_rules[fareRule] || BUS_DATA.meta.fare_rules.wb_ordinary_bus;
+  let baseFare: number | null = null;
+  for (const [maxKm, price] of rules.slabs_km) {
+    if (d <= maxKm) {
+      baseFare = price;
+      break;
     }
-    const r = data?.routes?.[0];
-    if (!r || !r.geometry?.coordinates) {
-      return { route: null, noRoute: true };
-    }
-
-    const geometry: [number, number][] = r.geometry.coordinates.map(
-      (c: [number, number]) => [c[1], c[0]]
-    );
-    const steps: NavigationStep[] = [];
-    const legSteps = r.legs?.[0]?.steps || [];
-    for (const s of legSteps) {
-      const loc = s.maneuver?.location;
-      if (!Array.isArray(loc) || loc.length < 2) continue;
-      steps.push({
-        instruction: formatOsrmInstruction(s),
-        distance_meters: Math.round(s.distance || 0),
-        duration_seconds: Math.round(s.duration || 0),
-        coordinates: { lat: loc[1], lng: loc[0] },
-        maneuver_type: s.maneuver?.type,
-        mode,
-        line_name: lineName,
-      });
-    }
-
-    const success = {
-      route: {
-        distanceMeters: Math.round(r.distance || haversineMeters(from, to)),
-        durationMinutes: Math.max(1, Math.round((r.duration || 60) / 60)),
-        geometry,
-        steps,
-      },
-      noRoute: false,
-    };
-    OSRM_CACHE.set(cacheKey, success);
-    return success;
-  } catch {
-    return { route: null, noRoute: false };
   }
+  if (baseFare === null) {
+    const [lastKm, lastPrice] = rules.slabs_km[rules.slabs_km.length - 1];
+    const stepKm = fareRule === 'wb_minibus' ? 3 : fareRule === 'wb_ac_bus' ? 6 : 4;
+    const stepFare = fareRule === 'wb_ac_bus' ? 5 : 1;
+    baseFare = lastPrice + Math.ceil((d - lastKm) / stepKm) * stepFare;
+  }
+  const offset = rules.min_est_range_offset || 4;
+  const max = baseFare + offset;
+  const mid = Math.round(baseFare + (fareRule !== 'wb_ac_bus' ? 2 : 0));
+  return { mid, min: baseFare, max };
 }
 
-function calculateKolkataMetroFare(distanceMeters: number, lineId = 'green_line_metro'): number {
-  const km = distanceMeters / 1000;
-  let fare = 30;
-  if (km <= 2) fare = 5;
-  else if (km <= 5) fare = 10;
-  else if (km <= 10) fare = 15;
-  else if (km <= 20) fare = 20;
-  else if (km <= 25) fare = 25;
-  return lineId.includes('green') ? Math.min(fare, 20) : fare;
-}
-
-function buildClientFareDetails(mode: TransitMode | string, fareInr: number): FareDetails {
-  const m = mode.toLowerCase();
-  if (m === 'metro') {
+function buildLegFareDetails(
+  mode: string,
+  distanceKm: number,
+  lineId = '',
+  fareRule = 'wb_ordinary_bus',
+  customNote?: string
+): FareDetails {
+  if (mode === 'walking') {
     return {
-      amount_inr: fareInr,
+      amount_inr: 0,
+      fare_min_inr: 0,
+      fare_max_inr: 0,
       fare_type: 'official',
-      pricing_source: 'Kolkata Metro (KMRC / Metro Railway) Official Distance Slab',
-      fare_conditions: 'Single-journey QR/token tariff; Smart Card carries 10% bonus value.',
-      last_updated: 'Official 2025–2026 Slab',
+      pricing_source: 'Pedestrian Access',
+      fare_conditions: 'Zero transit fare',
+      last_updated: DATA_VERIFIED_DATE,
     };
   }
-  if (m === 'ferry') {
+  if (mode === 'metro') {
+    const fare = calculateKolkataMetroFare(distanceKm, lineId || 'blue_line_metro');
     return {
-      amount_inr: fareInr,
+      amount_inr: fare,
+      fare_min_inr: Math.max(5, Math.round(fare * 0.9)),
+      fare_max_inr: fare,
       fare_type: 'official',
-      pricing_source: 'WBTIDC Hooghly River Ferry Tariff',
-      fare_conditions: 'Standard passenger jetty ticket per crossing.',
-      last_updated: 'Official 2025–2026 Tariff',
+      pricing_source: 'Metro Railway Kolkata Official Distance Slab',
+      fare_conditions:
+        customNote || `Token/QR ₹${fare}; Smart Card saves ~10% where applicable.`,
+      last_updated: DATA_VERIFIED_DATE,
     };
   }
-  if (m === 'train') {
+  if (mode === 'ferry') {
     return {
-      amount_inr: fareInr,
+      amount_inr: 6,
+      fare_min_inr: 6,
+      fare_max_inr: 10,
       fare_type: 'official',
-      pricing_source: 'Eastern Railway Suburban EMU II-Class Slab',
-      fare_conditions: 'Unreserved EMU ticket for suburban rail leg.',
-      last_updated: 'Official EMU Tariff',
+      pricing_source: 'WBTIDC Hooghly Launch Tariff',
+      fare_conditions: 'Standard passenger ferry ticket (6 AM – 8:30 PM approx.).',
+      last_updated: DATA_VERIFIED_DATE,
     };
   }
-  if (m === 'tram') {
+  if (mode === 'train') {
+    const fare = distanceKm <= 20 ? 5 : 10;
     return {
-      amount_inr: fareInr,
+      amount_inr: fare,
+      fare_min_inr: fare,
+      fare_max_inr: fare,
       fare_type: 'official',
-      pricing_source: 'WBTC / CTC Heritage Tram Tariff',
-      fare_conditions: 'Flat corridor fare on operational heritage route.',
-      last_updated: 'Official WBTC Tariff',
+      pricing_source: 'Eastern Railway Suburban EMU Tariff',
+      fare_conditions: 'Second-class unreserved suburban EMU fare.',
+      last_updated: DATA_VERIFIED_DATE,
     };
   }
-  if (m === 'bus') {
+  if (mode === 'tram') {
     return {
-      amount_inr: fareInr,
-      fare_min_inr: Math.max(10, fareInr - 3),
-      fare_max_inr: fareInr + 5,
+      amount_inr: 7,
+      fare_min_inr: 7,
+      fare_max_inr: 7,
+      fare_type: 'official',
+      pricing_source: 'WBTC Heritage Tram Tariff',
+      fare_conditions: 'Operational only on active tram track corridor (Esplanade–College St–Shyambazar).',
+      last_updated: DATA_VERIFIED_DATE,
+    };
+  }
+  if (mode === 'bus') {
+    const { mid, min, max } = calculateKolkataBusFare(distanceKm, fareRule);
+    const ruleMeta =
+      BUS_DATA.meta.fare_rules[fareRule] || BUS_DATA.meta.fare_rules.wb_ordinary_bus;
+    return {
+      amount_inr: mid,
+      fare_min_inr: min,
+      fare_max_inr: max,
       fare_type: 'estimated',
-      pricing_source: 'WBTC / West Bengal Stage Carriage Estimate',
-      fare_conditions: 'Non-AC stage fare estimate; live bus ticketing unavailable.',
-      last_updated: 'Estimated Stage Tariff',
+      pricing_source: ruleMeta.label,
+      fare_conditions: customNote || ruleMeta.note,
+      last_updated: DATA_VERIFIED_DATE,
     };
   }
-  if (m === 'taxi') {
+  if (mode === 'auto') {
+    const amt = distanceKm <= 2.2 ? 12 : distanceKm <= 4.0 ? 15 : 20;
     return {
-      amount_inr: fareInr,
-      fare_min_inr: Math.max(35, Math.round(fareInr * 0.9)),
-      fare_max_inr: Math.round(fareInr * 1.25),
+      amount_inr: amt,
+      fare_min_inr: Math.max(10, amt - 2),
+      fare_max_inr: amt + 5,
       fare_type: 'estimated',
-      pricing_source: 'WB Metered Yellow Taxi Formula (₹30 first 2km + ₹16/km)',
-      fare_conditions: 'Estimated metered range; live app-cab surge & availability API not connected.',
-      last_updated: 'Estimated Metered Formula',
+      pricing_source: 'Kolkata Shared Auto Union Tariff (Est.)',
+      fare_conditions: 'Fixed per-seat union corridor rate; varies by stand & route.',
+      last_updated: DATA_VERIFIED_DATE,
     };
   }
-  if (m === 'auto') {
+  if (mode === 'taxi') {
+    const extraKm = Math.max(0, distanceKm - 2.0);
+    const calc = Math.round(30 + extraKm * 15);
+    const min = Math.round(calc * 0.92);
+    const max = Math.round(calc * 1.25);
     return {
-      amount_inr: fareInr,
-      fare_min_inr: Math.max(10, fareInr - 5),
-      fare_max_inr: fareInr + 5,
-      fare_type: 'estimated',
-      pricing_source: 'Kolkata Shared Auto / Toto Corridor Estimate',
-      fare_conditions: 'Point-to-point shared seat tariff.',
-      last_updated: 'Estimated Feeder Tariff',
+      amount_inr: calc,
+      fare_min_inr: min,
+      fare_max_inr: max,
+      fare_type: 'calculated',
+      pricing_source: 'WB Transport Dept. Notification 2529-WT (₹30 base + ₹15/km)',
+      fare_conditions: `Metered calculation (est. wait/signal variance ₹${min}–₹${max}); app cabs vary with demand.`,
+      last_updated: DATA_VERIFIED_DATE,
     };
   }
   return {
-    amount_inr: 0,
-    fare_type: 'official',
-    pricing_source: 'Pedestrian Corridor (Zero Fare)',
-    fare_conditions: 'Always free.',
-    last_updated: 'Always Free',
+    fare_type: 'unavailable',
+    pricing_source: 'Tariff Unavailable',
+    fare_conditions: 'Verified fare not available for this mode.',
+    last_updated: DATA_VERIFIED_DATE,
   };
 }
 
-function evaluateClientModeFeasibility(
-  origin: PlacePoint,
-  destination: PlacePoint,
-  candidates: JourneyOption[],
-  osrmFailed: boolean
-): ModeFeasibilityItem[] {
-  const directM = haversineMeters(origin.coordinates, destination.coordinates);
-  const modeDefs: Array<{ mode: TransitMode; label: string; infeasibleReason: string }> = [
-    {
-      mode: 'metro',
-      label: 'Kolkata Metro (Green & Blue)',
-      infeasibleReason:
-        'No supported route found — Origin or destination is beyond 3.5 km feeder reach of mapped Green/Blue Line Metro stations.',
-    },
-    {
+function makeWalkLeg(
+  idx: number,
+  fromName: string,
+  toName: string,
+  c1: Coordinates,
+  c2: Coordinates,
+  walkMeters: number,
+  durationMin: number,
+  instructions: string
+): TransitLeg {
+  return {
+    leg_id: `walk_${idx}_${walkMeters}`,
+    mode: 'walking',
+    line_name: 'Pedestrian Walk',
+    from_stop: fromName,
+    to_stop: toName,
+    from_coordinates: { lat: c1.lat, lng: c1.lng },
+    to_coordinates: { lat: c2.lat, lng: c2.lng },
+    duration_minutes: Math.max(1, durationMin),
+    fare_inr: 0,
+    fare_details: buildLegFareDetails('walking', walkMeters / 1000),
+    walking_meters: walkMeters,
+    distance_meters: walkMeters,
+    instructions,
+    intermediate_stops: [],
+    schedule_frequency_min: 1,
+    crowd_status: 'Low',
+    status_label: 'VERIFIED',
+    geometry: [
+      [c1.lat, c1.lng],
+      [c2.lat, c2.lng],
+    ],
+    service_category: 'Walk',
+  };
+}
+
+function rollupJourneyFareDetails(legs: TransitLeg[]): FareDetails {
+  const paid = legs.filter((lg) => (lg.fare_inr || 0) > 0);
+  if (paid.length === 0) {
+    return {
+      amount_inr: 0,
+      fare_min_inr: 0,
+      fare_max_inr: 0,
+      fare_type: 'official',
+      pricing_source: 'Pedestrian Route (Free)',
+      fare_conditions: 'Zero transit fare',
+      last_updated: DATA_VERIFIED_DATE,
+    };
+  }
+  const fTypes = paid.map((lg) => lg.fare_details?.fare_type || 'estimated');
+  const totalAmt = legs.reduce((acc, lg) => acc + (lg.fare_inr || 0), 0);
+  const totalMin = legs.reduce(
+    (acc, lg) => acc + (lg.fare_details?.fare_min_inr ?? lg.fare_inr ?? 0),
+    0
+  );
+  const totalMax = legs.reduce(
+    (acc, lg) => acc + (lg.fare_details?.fare_max_inr ?? lg.fare_inr ?? 0),
+    0
+  );
+  let topType: FareDetails['fare_type'] = 'calculated';
+  if (fTypes.some((ft) => ft === 'unavailable')) topType = 'unavailable';
+  else if (fTypes.every((ft) => ft === 'official')) topType = 'official';
+  else if (fTypes.some((ft) => ft === 'estimated')) topType = 'estimated';
+
+  const sources = Array.from(
+    new Set(paid.map((lg) => lg.fare_details?.pricing_source || 'Kolkata Transit'))
+  );
+  const parts = paid.map((lg) => {
+    const label = lg.route_number || lg.line_name.split('(')[0].trim();
+    const ft = lg.fare_details?.fare_type || 'est';
+    return `${label}: ₹${Math.round(lg.fare_inr)} (${ft})`;
+  });
+  return {
+    amount_inr: Math.round(totalAmt * 10) / 10,
+    fare_min_inr: Math.round(totalMin * 10) / 10,
+    fare_max_inr: Math.round(totalMax * 10) / 10,
+    fare_type: topType,
+    pricing_source: sources.slice(0, 2).join(' + '),
+    fare_conditions: parts.join(' • '),
+    last_updated: DATA_VERIFIED_DATE,
+  };
+}
+
+function findNearestMetroStations(
+  coords: Coordinates,
+  maxM = 3500,
+  limit = 3
+): { station: MetroStationEntry; distanceMeters: number }[] {
+  const hits: { station: MetroStationEntry; distanceMeters: number }[] = [];
+  for (const st of Object.values(METRO_DATA.stations)) {
+    const dm = Math.round(haversineMetersCoords(coords.lat, coords.lng, st.lat, st.lng));
+    if (dm <= maxM) hits.push({ station: st, distanceMeters: dm });
+  }
+  hits.sort((a, b) => a.distanceMeters - b.distanceMeters);
+  return hits.slice(0, limit);
+}
+
+function findNearestBusStops(
+  coords: Coordinates,
+  maxM = 950,
+  limit = 6
+): { stop: BusStopEntry; distanceMeters: number }[] {
+  const hits: { stop: BusStopEntry; distanceMeters: number }[] = [];
+  for (const bst of Object.values(BUS_DATA.stops)) {
+    const dm = Math.round(haversineMetersCoords(coords.lat, coords.lng, bst.lat, bst.lng));
+    if (dm <= maxM) hits.push({ stop: bst, distanceMeters: dm });
+  }
+  hits.sort((a, b) => a.distanceMeters - b.distanceMeters);
+  return hits.slice(0, limit);
+}
+
+function buildDynamicFeeders(coords: Coordinates, limit = 5): SurroundingStop[] {
+  const ranked: { dm: number; item: SurroundingStop }[] = [];
+
+  for (const { station, distanceMeters } of findNearestMetroStations(coords, 4500, 2)) {
+    ranked.push({
+      dm: distanceMeters,
+      item: {
+        id: `metro_${station.id}`,
+        name: `${station.name} (${station.short_line})`,
+        mode: 'metro',
+        distance_meters: distanceMeters,
+        walking_min: Math.max(1, Math.round(distanceMeters / 75)),
+        description: `Operational ${station.short_line} station; ${
+          distanceMeters <= 1100 ? 'walkable access' : 'short auto/feeder ride'
+        }.`,
+      },
+    });
+  }
+
+  for (const { stop, distanceMeters } of findNearestBusStops(coords, 1500, 2)) {
+    ranked.push({
+      dm: distanceMeters,
+      item: {
+        id: `busstop_${stop.id}`,
+        name: stop.name,
+        mode: 'bus',
+        distance_meters: distanceMeters,
+        walking_min: Math.max(1, Math.round(distanceMeters / 75)),
+        description: 'OSM-verified Kolkata bus stop serving stage carriage & WBTC routes.',
+      },
+    });
+  }
+
+  for (const hub of VERIFIED_HUBS) {
+    if (!hub.available_modes.some((m) => m === 'ferry' || m === 'train')) continue;
+    const dm = Math.round(
+      haversineMetersCoords(coords.lat, coords.lng, hub.coordinates.lat, hub.coordinates.lng)
+    );
+    if (dm <= 2500) {
+      const mode: TransitMode = hub.available_modes.includes('ferry') ? 'ferry' : 'train';
+      ranked.push({
+        dm,
+        item: {
+          id: `hub_${hub.id}`,
+          name: hub.name,
+          mode,
+          distance_meters: dm,
+          walking_min: Math.max(1, Math.round(dm / 75)),
+          description: `Verified Kolkata ${mode} access hub.`,
+        },
+      });
+    }
+  }
+
+  ranked.sort((a, b) => a.dm - b.dm);
+  const seen = new Set<string>();
+  const res: SurroundingStop[] = [];
+  for (const r of ranked) {
+    if (seen.has(r.item.name)) continue;
+    seen.add(r.item.name);
+    res.push(r.item);
+    if (res.length >= limit) break;
+  }
+  return res;
+}
+
+type MetroEdge =
+  | {
+      kind: 'ride';
+      line_id: string;
+      line_name: string;
+      short_line: string;
+      direction: string;
+      duration: number;
+      distance_meters: number;
+      freq: number;
+      fare_scheme: string;
+    }
+  | {
+      kind: 'interchange';
+      duration: number;
+      walking_meters: number;
+      distance_meters: number;
+      same_system: boolean;
+      note: string;
+    };
+
+type MetroGroupedSeg =
+  | {
+      kind: 'ride';
+      line_id: string;
+      line_name: string;
+      short_line: string;
+      direction: string;
+      freq: number;
+      fare_scheme: string;
+      station_ids: string[];
+      duration: number;
+      distance_meters: number;
+    }
+  | {
+      kind: 'interchange';
+      from_id: string;
+      to_id: string;
+      edge: Extract<MetroEdge, { kind: 'interchange' }>;
+    };
+
+function findMetroStationPath(startId: string, goalId: string): MetroGroupedSeg[] | null {
+  if (startId === goalId) return null;
+
+  const adj: Record<string, { to: string; edge: MetroEdge }[]> = {};
+  for (const sid of Object.keys(METRO_DATA.stations)) adj[sid] = [];
+
+  for (const line of METRO_DATA.lines) {
+    const sids = line.station_ids;
+    for (let i = 0; i < sids.length - 1; i++) {
+      const u = sids[i];
+      const v = sids[i + 1];
+      const su = METRO_DATA.stations[u];
+      const sv = METRO_DATA.stations[v];
+      const segM = Math.max(
+        450,
+        Math.round(haversineMetersCoords(su.lat, su.lng, sv.lat, sv.lng) * 1.08)
+      );
+      const segMin = Math.max(
+        2,
+        Math.round((segM / 1000 / line.speed_kmh) * 60 + (line.dwell_min_per_stop || 0.45))
+      );
+      adj[u].push({
+        to: v,
+        edge: {
+          kind: 'ride',
+          line_id: line.line_id,
+          line_name: line.name,
+          short_line: line.short_name,
+          direction: `Towards ${line.termini.forward}`,
+          duration: segMin,
+          distance_meters: segM,
+          freq: line.frequency_min,
+          fare_scheme: line.fare_scheme,
+        },
+      });
+      adj[v].push({
+        to: u,
+        edge: {
+          kind: 'ride',
+          line_id: line.line_id,
+          line_name: line.name,
+          short_line: line.short_name,
+          direction: `Towards ${line.termini.backward}`,
+          duration: segMin,
+          distance_meters: segM,
+          freq: line.frequency_min,
+          fare_scheme: line.fare_scheme,
+        },
+      });
+    }
+  }
+
+  for (const ix of METRO_DATA.interchanges) {
+    if (adj[ix.from_station] && adj[ix.to_station]) {
+      adj[ix.from_station].push({
+        to: ix.to_station,
+        edge: {
+          kind: 'interchange',
+          duration: ix.walk_minutes,
+          walking_meters: ix.same_system_transfer ? ix.walk_meters : 0,
+          distance_meters: ix.walk_meters,
+          same_system: ix.same_system_transfer,
+          note: ix.note,
+        },
+      });
+    }
+  }
+
+  const dist: Record<string, number> = { [startId]: 0 };
+  const prev: Record<string, { u: string; edge: MetroEdge }> = {};
+  const pq: [number, string][] = [[0, startId]];
+  const visited = new Set<string>();
+
+  while (pq.length > 0) {
+    pq.sort((a, b) => a[0] - b[0]);
+    const [cost, u] = pq.shift()!;
+    if (u === goalId) break;
+    if (visited.has(u)) continue;
+    visited.add(u);
+    for (const item of adj[u] || []) {
+      const penalty =
+        item.edge.kind === 'interchange' ? (item.edge.same_system ? 6 : 18) : 0;
+      const nc = cost + item.edge.duration + penalty;
+      if (nc < (dist[item.to] ?? 1e9)) {
+        dist[item.to] = nc;
+        prev[item.to] = { u, edge: item.edge };
+        pq.push([nc, item.to]);
+      }
+    }
+  }
+
+  if (!prev[goalId]) return null;
+
+  const raw: { u: string; v: string; edge: MetroEdge }[] = [];
+  let cur = goalId;
+  while (cur !== startId) {
+    const p = prev[cur];
+    raw.push({ u: p.u, v: cur, edge: p.edge });
+    cur = p.u;
+  }
+  raw.reverse();
+
+  const grouped: MetroGroupedSeg[] = [];
+  for (const step of raw) {
+    if (step.edge.kind === 'interchange') {
+      grouped.push({ kind: 'interchange', from_id: step.u, to_id: step.v, edge: step.edge });
+    } else {
+      const prevGrp = grouped[grouped.length - 1];
+      if (prevGrp && prevGrp.kind === 'ride' && prevGrp.line_id === step.edge.line_id) {
+        prevGrp.station_ids.push(step.v);
+        prevGrp.duration += step.edge.duration;
+        prevGrp.distance_meters += step.edge.distance_meters;
+      } else {
+        grouped.push({
+          kind: 'ride',
+          line_id: step.edge.line_id,
+          line_name: step.edge.line_name,
+          short_line: step.edge.short_line,
+          direction: step.edge.direction,
+          freq: step.edge.freq,
+          fare_scheme: step.edge.fare_scheme,
+          station_ids: [step.u, step.v],
+          duration: step.edge.duration,
+          distance_meters: step.edge.distance_meters,
+        });
+      }
+    }
+  }
+  return grouped;
+}
+
+interface RawCandidate extends Omit<JourneyOption, 'jis_score' | 'rank' | 'is_recommended' | 'recommendation_reason' | 'advantages' | 'disadvantages' | 'sacrifices'> {
+  _unverified?: boolean;
+}
+
+function finalizeCandidate(
+  routeId: string,
+  title: string,
+  corridorType: string,
+  legs: TransitLeg[],
+  unverified: boolean,
+  summary: string
+): RawCandidate {
+  const transitLegs = legs.filter((lg) => lg.mode !== 'walking');
+  const primaryModes = Array.from(new Set(transitLegs.map((lg) => lg.mode))) as string[];
+  if (primaryModes.length === 0) primaryModes.push('walking');
+  const totalDur = Math.max(
+    1,
+    legs.reduce((s, lg) => s + lg.duration_minutes, 0)
+  );
+  const totalFare = Math.round(legs.reduce((s, lg) => s + (lg.fare_inr || 0), 0) * 10) / 10;
+  const totalWalk = legs.reduce((s, lg) => s + (lg.walking_meters || 0), 0);
+  const totalDist = legs.reduce((s, lg) => s + (lg.distance_meters || 0), 0);
+  const transfers = Math.max(0, transitLegs.length - 1);
+  const fareDetails = rollupJourneyFareDetails(legs);
+
+  let env = 'Low Carbon Shared Transit';
+  if (primaryModes.length === 1 && primaryModes[0] === 'taxi') {
+    env = 'Standard Fossil/Road Vehicle';
+  } else if (primaryModes.length === 1 && primaryModes[0] === 'walking') {
+    env = 'Zero Emission (Walking)';
+  } else if (primaryModes.every((m) => m === 'metro' || m === 'train' || m === 'tram')) {
+    env = 'Low Carbon (Electric Rail Transit)';
+  }
+
+  return {
+    route_id: routeId,
+    title,
+    summary,
+    primary_modes: primaryModes,
+    total_duration_minutes: totalDur,
+    total_fare_inr: totalFare,
+    fare_details: fareDetails,
+    total_walking_meters: totalWalk,
+    total_distance_meters: totalDist,
+    total_transfers: transfers,
+    legs,
+    corridor_type: corridorType,
+    environmental_impact: env,
+    data_confidence: unverified
+      ? `ESTIMATED Corridor (Unverified Route #) • Checked ${DATA_VERIFIED_DATE}`
+      : `${fareDetails.pricing_source} • Verified ${DATA_VERIFIED_DATE}`,
+    _unverified: unverified,
+  };
+}
+
+function buildMetroCandidates(origin: PlacePoint, dest: PlacePoint): RawCandidate[] {
+  const directM = haversineMetersCoords(
+    origin.coordinates.lat,
+    origin.coordinates.lng,
+    dest.coordinates.lat,
+    dest.coordinates.lng
+  );
+  const maxAccessM = directM < 2200 ? 1000 : 3200;
+  const origMetros = findNearestMetroStations(origin.coordinates, maxAccessM, 3);
+  const destMetros = findNearestMetroStations(dest.coordinates, maxAccessM, 3);
+  if (origMetros.length === 0 || destMetros.length === 0) return [];
+
+  const combos: { score: number; cand: RawCandidate }[] = [];
+  const seenPairs = new Set<string>();
+
+  for (const { station: ost, distanceMeters: dmOrig } of origMetros) {
+    for (const { station: dst, distanceMeters: dmDest } of destMetros) {
+      if (ost.id === dst.id) continue;
+      const pk = `${ost.id}|${dst.id}`;
+      if (seenPairs.has(pk)) continue;
+      seenPairs.add(pk);
+
+      const grouped = findMetroStationPath(ost.id, dst.id);
+      if (!grouped) continue;
+
+      const totalMetroM = grouped
+        .filter((g): g is Extract<MetroGroupedSeg, { kind: 'ride' }> => g.kind === 'ride')
+        .reduce((s, g) => s + g.distance_meters, 0);
+
+      if (dmOrig + dmDest > directM * 0.95 && dmOrig + dmDest > 2400 && directM < 5500) continue;
+      if (totalMetroM > directM * 2.5 + 2500) continue;
+
+      const legs: TransitLeg[] = [];
+      if (dmOrig > 15) {
+        const oc = { lat: ost.lat, lng: ost.lng };
+        if (dmOrig <= 1150) {
+          const wMin = Math.max(1, Math.round(dmOrig / 75));
+          legs.push(
+            makeWalkLeg(
+              legs.length,
+              origin.name,
+              ost.name,
+              origin.coordinates,
+              oc,
+              dmOrig,
+              wMin,
+              `Walk ${dmOrig}m (${wMin} min) to ${ost.name} (${ost.short_line}).`
+            )
+          );
+        } else {
+          const roadM = Math.round(dmOrig * 1.28);
+          const aMin = Math.max(6, Math.round((roadM / 1000 / 18) * 60 + 3));
+          const fd = buildLegFareDetails('auto', roadM / 1000);
+          legs.push({
+            leg_id: `metro_acc_auto_${legs.length}`,
+            mode: 'auto',
+            line_name: `Feeder Auto / E-Rickshaw to ${ost.name}`,
+            from_stop: origin.name,
+            to_stop: ost.name,
+            from_coordinates: { lat: origin.coordinates.lat, lng: origin.coordinates.lng },
+            to_coordinates: oc,
+            duration_minutes: aMin,
+            fare_inr: fd.amount_inr || 12,
+            fare_details: fd,
+            walking_meters: 0,
+            distance_meters: roadM,
+            instructions: `Take a shared auto / Toto (${(roadM / 1000).toFixed(1)} km, ~${aMin} min) to ${ost.name}.`,
+            intermediate_stops: [],
+            schedule_frequency_min: 4,
+            crowd_status: 'Moderate',
+            status_label: 'ESTIMATED',
+            geometry: [
+              [origin.coordinates.lat, origin.coordinates.lng],
+              [oc.lat, oc.lng],
+            ],
+            service_category: 'Shared Auto Feeder',
+          });
+        }
+      }
+
+      const lineTitles: string[] = [];
+      let rideIdx = 0;
+      for (const grp of grouped) {
+        if (grp.kind === 'ride') {
+          rideIdx++;
+          const s0 = METRO_DATA.stations[grp.station_ids[0]];
+          const s1 = METRO_DATA.stations[grp.station_ids[grp.station_ids.length - 1]];
+          const interNames = grp.station_ids
+            .slice(1, -1)
+            .map((sid) => METRO_DATA.stations[sid].name.replace(' Metro Station', ''));
+          const stopCount = grp.station_ids.length - 1;
+          const waitMin = Math.min(5, Math.max(2, Math.round(grp.freq * 0.4)));
+          const rideDur = grp.duration + (rideIdx === 1 ? waitMin : 2);
+          const fd = buildLegFareDetails('metro', grp.distance_meters / 1000, grp.line_id);
+          const via =
+            interNames.length > 0
+              ? ` (via ${interNames.slice(0, 3).join(', ')}${interNames.length > 3 ? '...' : ''})`
+              : '';
+          lineTitles.push(grp.short_line);
+          legs.push({
+            leg_id: `metro_ride_${grp.line_id}_${legs.length}`,
+            mode: 'metro',
+            line_name: grp.line_name,
+            route_number: grp.short_line,
+            direction: grp.direction,
+            stop_count: stopCount,
+            operator: 'Metro Railway Kolkata',
+            service_category: 'Kolkata Metro Rail',
+            from_stop: s0.name,
+            to_stop: s1.name,
+            from_coordinates: { lat: s0.lat, lng: s0.lng },
+            to_coordinates: { lat: s1.lat, lng: s1.lng },
+            duration_minutes: rideDur,
+            fare_inr: fd.amount_inr || 10,
+            fare_details: fd,
+            walking_meters: 0,
+            distance_meters: grp.distance_meters,
+            instructions: `Board ${grp.short_line} at ${s0.name} (${grp.direction}). Ride ${stopCount} stop${
+              stopCount !== 1 ? 's' : ''
+            }${via} and exit at ${s1.name}.`,
+            intermediate_stops: interNames,
+            schedule_frequency_min: grp.freq,
+            crowd_status: 'Moderate-High',
+            status_label: 'VERIFIED',
+            geometry: grp.station_ids.map((sid) => [
+              METRO_DATA.stations[sid].lat,
+              METRO_DATA.stations[sid].lng,
+            ]),
+          });
+        } else {
+          const uSt = METRO_DATA.stations[grp.from_id];
+          const vSt = METRO_DATA.stations[grp.to_id];
+          const sameSys = grp.edge.same_system;
+          const ixMode: TransitMode = sameSys ? 'walking' : 'auto';
+          const fd = buildLegFareDetails(ixMode, grp.edge.distance_meters / 1000);
+          legs.push({
+            leg_id: `metro_ix_${legs.length}`,
+            mode: ixMode,
+            line_name: sameSys
+              ? 'Metro Interchange'
+              : 'Surface Station Link (Kavi Subhash Blue Closed)',
+            from_stop: uSt.name,
+            to_stop: vSt.name,
+            from_coordinates: { lat: uSt.lat, lng: uSt.lng },
+            to_coordinates: { lat: vSt.lat, lng: vSt.lng },
+            duration_minutes: grp.edge.duration,
+            fare_inr: fd.amount_inr || 0,
+            fare_details: fd,
+            walking_meters: grp.edge.walking_meters,
+            distance_meters: grp.edge.distance_meters,
+            instructions: grp.edge.note,
+            intermediate_stops: [],
+            schedule_frequency_min: 2,
+            crowd_status: 'Moderate',
+            status_label: sameSys ? 'VERIFIED' : 'ESTIMATED',
+            geometry: [
+              [uSt.lat, uSt.lng],
+              [vSt.lat, vSt.lng],
+            ],
+          });
+        }
+      }
+
+      if (dmDest > 15) {
+        const dc = { lat: dst.lat, lng: dst.lng };
+        if (dmDest <= 1150) {
+          const wMin = Math.max(1, Math.round(dmDest / 75));
+          legs.push(
+            makeWalkLeg(
+              legs.length,
+              dst.name,
+              dest.name,
+              dc,
+              dest.coordinates,
+              dmDest,
+              wMin,
+              `Exit ${dst.name} and walk ${dmDest}m (${wMin} min) to ${dest.name}.`
+            )
+          );
+        } else {
+          const roadM = Math.round(dmDest * 1.28);
+          const aMin = Math.max(6, Math.round((roadM / 1000 / 18) * 60 + 3));
+          const fd = buildLegFareDetails('auto', roadM / 1000);
+          legs.push({
+            leg_id: `metro_egress_auto_${legs.length}`,
+            mode: 'auto',
+            line_name: `Last-Mile Auto / E-Rickshaw from ${dst.name}`,
+            from_stop: dst.name,
+            to_stop: dest.name,
+            from_coordinates: dc,
+            to_coordinates: { lat: dest.coordinates.lat, lng: dest.coordinates.lng },
+            duration_minutes: aMin,
+            fare_inr: fd.amount_inr || 12,
+            fare_details: fd,
+            walking_meters: 0,
+            distance_meters: roadM,
+            instructions: `Exit ${dst.name} and take a shared auto / Toto (${(roadM / 1000).toFixed(
+              1
+            )} km, ~${aMin} min) to ${dest.name}.`,
+            intermediate_stops: [],
+            schedule_frequency_min: 4,
+            crowd_status: 'Moderate',
+            status_label: 'ESTIMATED',
+            geometry: [
+              [dc.lat, dc.lng],
+              [dest.coordinates.lat, dest.coordinates.lng],
+            ],
+            service_category: 'Shared Auto Feeder',
+          });
+        }
+      }
+
+      const cand = finalizeCandidate(
+        `metro_${ost.id}_${dst.id}`,
+        `Kolkata Metro (${lineTitles.join(' → ')})`,
+        'Kolkata Metro Network',
+        legs,
+        false,
+        `${ost.name} → ${dst.name} via ${lineTitles.join(' → ')}`
+      );
+      combos.push({
+        score: cand.total_duration_minutes + cand.total_transfers * 5 + cand.total_walking_meters / 200,
+        cand,
+      });
+    }
+  }
+
+  combos.sort((a, b) => a.score - b.score);
+  if (combos.length === 0) return [];
+  const selected = [combos[0].cand];
+  const firstTitle = combos[0].cand.title;
+  for (const c of combos.slice(1)) {
+    if (
+      c.cand.title !== firstTitle &&
+      Math.abs(c.cand.total_duration_minutes - selected[0].total_duration_minutes) <= 12
+    ) {
+      selected.push(c.cand);
+      break;
+    }
+  }
+  return selected;
+}
+
+function estimateBusDuration(distM: number, freqMin: number, isAc: boolean): number {
+  const speedKmh = isAc ? 18.0 : 14.5;
+  const waitMin = Math.min(7, Math.max(3, Math.round(freqMin * 0.45)));
+  return Math.max(5, Math.round((distM / 1000 / speedKmh) * 60 + waitMin));
+}
+
+function buildVerifiedBusCandidates(origin: PlacePoint, dest: PlacePoint): RawCandidate[] {
+  const directM = haversineMetersCoords(
+    origin.coordinates.lat,
+    origin.coordinates.lng,
+    dest.coordinates.lat,
+    dest.coordinates.lng
+  );
+  if (directM < 250) return [];
+
+  const origStops = findNearestBusStops(origin.coordinates, 900, 14);
+  const destStops = findNearestBusStops(dest.coordinates, 900, 14);
+  if (origStops.length === 0 || destStops.length === 0) return [];
+
+  const origMap = new Map(origStops.map((x) => [x.stop.id, x]));
+  const destMap = new Map(destStops.map((x) => [x.stop.id, x]));
+
+  const directMatches: { metric: number; cand: RawCandidate }[] = [];
+
+  for (const rt of BUS_DATA.routes) {
+    const sids = rt.stop_ids;
+    const oIndices: [number, number][] = [];
+    const dIndices: [number, number][] = [];
+    sids.forEach((sid, idx) => {
+      const mo = origMap.get(sid);
+      if (mo) oIndices.push([idx, mo.distanceMeters]);
+      const md = destMap.get(sid);
+      if (md) dIndices.push([idx, md.distanceMeters]);
+    });
+    if (oIndices.length === 0 || dIndices.length === 0) continue;
+
+    let bestPair: [number, number, number, number] | null = null;
+    let bestCost = 1e9;
+    for (const [i, wo] of oIndices) {
+      for (const [j, wd] of dIndices) {
+        if (j <= i) continue;
+        const cost = (wo + wd) * 1.4 + (j - i) * 45;
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestPair = [i, j, wo, wd];
+        }
+      }
+    }
+    if (!bestPair) continue;
+
+    const [i, j, walkO, walkD] = bestPair;
+    const segIds = sids.slice(i, j + 1);
+    let segDistM = 0;
+    for (let k = 0; k < segIds.length - 1; k++) {
+      const sa = BUS_DATA.stops[segIds[k]];
+      const sb = BUS_DATA.stops[segIds[k + 1]];
+      segDistM += Math.round(haversineMetersCoords(sa.lat, sa.lng, sb.lat, sb.lng) * 1.15);
+    }
+    if (segDistM < 300 || segDistM > directM * 2.5 + 2000) continue;
+
+    const boardSt = BUS_DATA.stops[segIds[0]];
+    const alightSt = BUS_DATA.stops[segIds[segIds.length - 1]];
+    const interNames = segIds.slice(1, -1).map((sid) => BUS_DATA.stops[sid].name);
+    const isAc = rt.fare_rule === 'wb_ac_bus';
+    const busDur = estimateBusDuration(segDistM, rt.frequency_min, isAc);
+    const fd = buildLegFareDetails('bus', segDistM / 1000, '', rt.fare_rule);
+
+    const legs: TransitLeg[] = [];
+    if (walkO > 15) {
+      const wMin = Math.max(1, Math.round(walkO / 75));
+      legs.push(
+        makeWalkLeg(
+          0,
+          origin.name,
+          boardSt.name,
+          origin.coordinates,
+          { lat: boardSt.lat, lng: boardSt.lng },
+          walkO,
+          wMin,
+          `Walk ${walkO}m (${wMin} min) to ${boardSt.name} Bus Stop.`
+        )
+      );
+    }
+
+    const viaTxt =
+      interNames.length > 0
+        ? ` via ${interNames.slice(0, 3).join(', ')}${interNames.length > 3 ? '...' : ''}`
+        : '';
+
+    legs.push({
+      leg_id: `bus_direct_${rt.id}`,
       mode: 'bus',
-      label: 'WBTC & City Buses',
-      infeasibleReason: osrmFailed
-        ? 'Route information incomplete — Road routing API could not verify surface bus corridor.'
-        : 'No supported route found — Surface bus corridor unavailable.',
-    },
-    {
-      mode: 'taxi',
-      label: 'Yellow Taxi / App Cab',
-      infeasibleReason: osrmFailed
-        ? 'Route information incomplete — Road routing API unreachable to verify cab route.'
-        : 'No supported route found — Road corridor unreachable.',
-    },
-    {
-      mode: 'auto',
-      label: 'Shared Auto / E-Rickshaw',
-      infeasibleReason:
-        "Can't go using this route — Shared auto feeders only operate within 3.5 km of mapped transit hubs.",
-    },
-    {
-      mode: 'tram',
-      label: 'Heritage Electric Tram',
-      infeasibleReason:
-        "Can't go using this route — Operational Heritage Tram Route 24/25 only connects Esplanade and College Street.",
-    },
-    {
-      mode: 'train',
-      label: 'Suburban Rail (EMU)',
-      infeasibleReason:
-        "Can't go using this route — Mapped Eastern Railway Suburban EMU serves Sealdah, Bidhannagar, and Dum Dum.",
-    },
-    {
-      mode: 'ferry',
-      label: 'Hooghly River Ferry',
-      infeasibleReason:
-        "Can't go using this route — Hooghly River Ferries only serve riverfront ghats (Howrah, Fairlie Place, Babu Ghat).",
-    },
-    {
-      mode: 'walking',
-      label: 'Walking',
-      infeasibleReason:
-        directM > 8000
-          ? `Can't go using this route — Distance (~${(directM / 1000).toFixed(1)} km) exceeds 8.0 km walking threshold.`
-          : 'Route information incomplete — Pedestrian path unavailable.',
-    },
+      line_name: `Route ${rt.route_number} • ${rt.service_type}`,
+      route_number: rt.route_number,
+      direction: rt.direction,
+      stop_count: segIds.length - 1,
+      operator: rt.operator,
+      service_category: rt.service_type,
+      boarding_stop_distance_m: walkO,
+      alighting_stop_distance_m: walkD,
+      from_stop: boardSt.name,
+      to_stop: alightSt.name,
+      from_coordinates: { lat: boardSt.lat, lng: boardSt.lng },
+      to_coordinates: { lat: alightSt.lat, lng: alightSt.lng },
+      duration_minutes: busDur,
+      fare_inr: fd.amount_inr || 10,
+      fare_details: fd,
+      walking_meters: 0,
+      distance_meters: segDistM,
+      instructions: `Board Bus ${rt.route_number} (${rt.direction}) at ${boardSt.name}. Ride ${
+        segIds.length - 1
+      } stops${viaTxt} and get down at ${alightSt.name}.`,
+      intermediate_stops: interNames,
+      schedule_frequency_min: rt.frequency_min,
+      crowd_status: isAc ? 'Moderate' : 'High',
+      status_label: 'VERIFIED',
+      geometry: segIds.map((sid) => [BUS_DATA.stops[sid].lat, BUS_DATA.stops[sid].lng]),
+    });
+
+    if (walkD > 15) {
+      const wMin = Math.max(1, Math.round(walkD / 75));
+      legs.push(
+        makeWalkLeg(
+          legs.length,
+          alightSt.name,
+          dest.name,
+          { lat: alightSt.lat, lng: alightSt.lng },
+          dest.coordinates,
+          walkD,
+          wMin,
+          `Get down at ${alightSt.name} and walk ${walkD}m (${wMin} min) to ${dest.name}.`
+        )
+      );
+    }
+
+    const cand = finalizeCandidate(
+      `bus_direct_${rt.id}`,
+      `Bus ${rt.route_number} (${boardSt.name} → ${alightSt.name})`,
+      rt.service_type,
+      legs,
+      false,
+      `Direct Bus ${rt.route_number} (${rt.variant})`
+    );
+    directMatches.push({
+      metric:
+        legs.reduce((s, lg) => s + lg.duration_minutes, 0) +
+        (walkO + walkD) / 140 +
+        (isAc ? 4 : 0),
+      cand,
+    });
+  }
+
+  directMatches.sort((a, b) => a.metric - b.metric);
+  const selected: RawCandidate[] = [];
+  const seenRnums = new Set<string>();
+  let pickedAc = false;
+  let pickedNonAc = false;
+  for (const item of directMatches) {
+    const rnum = item.cand.legs.find((lg) => lg.mode === 'bus')?.route_number || '';
+    if (seenRnums.has(rnum)) continue;
+    const isAc = item.cand.corridor_type.includes('AC');
+    if (selected.length === 0) {
+      selected.push(item.cand);
+      seenRnums.add(rnum);
+      pickedAc = pickedAc || isAc;
+      pickedNonAc = pickedNonAc || !isAc;
+    } else if (
+      selected.length === 1 &&
+      ((!pickedAc && isAc) || (!pickedNonAc && !isAc) || directMatches.length >= 2)
+    ) {
+      selected.push(item.cand);
+      seenRnums.add(rnum);
+    }
+    if (selected.length >= 2) break;
+  }
+
+  if (selected.length < 2 && directM > 1800) {
+    const oneXfer = findOneTransferBusCandidate(
+      origin,
+      dest,
+      origStops.slice(0, 6),
+      destStops.slice(0, 6),
+      directM
+    );
+    if (oneXfer) selected.push(oneXfer);
+  }
+
+  return selected;
+}
+
+function findOneTransferBusCandidate(
+  origin: PlacePoint,
+  dest: PlacePoint,
+  origStops: { stop: BusStopEntry; distanceMeters: number }[],
+  destStops: { stop: BusStopEntry; distanceMeters: number }[],
+  directM: number
+): RawCandidate | null {
+  const reach1 = new Map<string, [number, number, string, number, number]>();
+  for (const { stop: sO, distanceMeters: walkO } of origStops) {
+    for (const [ridx1, iOrig] of STOP_TO_BUS_ROUTES.get(sO.id) || []) {
+      const sids1 = BUS_DATA.routes[ridx1].stop_ids;
+      for (let iX = iOrig + 1; iX < sids1.length; iX++) {
+        const xid = sids1[iX];
+        const prev = reach1.get(xid);
+        const cost = walkO + (iX - iOrig) * 100;
+        if (!prev || cost < prev[4] + (prev[3] - prev[1]) * 100) {
+          reach1.set(xid, [ridx1, iOrig, sO.id, iX, walkO]);
+        }
+      }
+    }
+  }
+
+  let best: [number, number, number, string, number, number, number, number, string, number, string] | null =
+    null;
+  let bestCost = 1e9;
+
+  for (const { stop: sD, distanceMeters: walkD } of destStops) {
+    for (const [ridx2, iDest] of STOP_TO_BUS_ROUTES.get(sD.id) || []) {
+      const sids2 = BUS_DATA.routes[ridx2].stop_ids;
+      for (let iX2 = 0; iX2 < iDest; iX2++) {
+        const xid = sids2[iX2];
+        const r1 = reach1.get(xid);
+        if (!r1) continue;
+        const [ridx1, iOrig, oid, iX1, walkO] = r1;
+        if (
+          ridx1 === ridx2 ||
+          BUS_DATA.routes[ridx1].route_number === BUS_DATA.routes[ridx2].route_number
+        ) {
+          continue;
+        }
+        const cost = walkO + walkD + (iX1 - iOrig + (iDest - iX2)) * 280;
+        if (cost < bestCost) {
+          bestCost = cost;
+          best = [ridx1, iOrig, iX1, oid, walkO, ridx2, iX2, iDest, sD.id, walkD, xid];
+        }
+      }
+    }
+  }
+
+  if (!best) return null;
+  const [ridx1, iOrig, iX1, oid, walkO, ridx2, iX2, iDest, did, walkD, xid] = best;
+  const rt1 = BUS_DATA.routes[ridx1];
+  const rt2 = BUS_DATA.routes[ridx2];
+  const seg1 = rt1.stop_ids.slice(iOrig, iX1 + 1);
+  const seg2 = rt2.stop_ids.slice(iX2, iDest + 1);
+
+  const calcSegDist = (seg: string[]) => {
+    let tot = 0;
+    for (let k = 0; k < seg.length - 1; k++) {
+      const sa = BUS_DATA.stops[seg[k]];
+      const sb = BUS_DATA.stops[seg[k + 1]];
+      tot += Math.round(haversineMetersCoords(sa.lat, sa.lng, sb.lat, sb.lng) * 1.15);
+    }
+    return Math.max(400, tot);
+  };
+
+  const d1 = calcSegDist(seg1);
+  const d2 = calcSegDist(seg2);
+  if (d1 + d2 > directM * 2.5 + 3000) return null;
+
+  const sOrig = BUS_DATA.stops[oid];
+  const sXfer = BUS_DATA.stops[xid];
+  const sDest = BUS_DATA.stops[did];
+
+  const legs: TransitLeg[] = [];
+  if (walkO > 15) {
+    legs.push(
+      makeWalkLeg(
+        0,
+        origin.name,
+        sOrig.name,
+        origin.coordinates,
+        { lat: sOrig.lat, lng: sOrig.lng },
+        walkO,
+        Math.max(1, Math.round(walkO / 75)),
+        `Walk ${walkO}m to ${sOrig.name} Bus Stop.`
+      )
+    );
+  }
+
+  const fd1 = buildLegFareDetails('bus', d1 / 1000, '', rt1.fare_rule);
+  legs.push({
+    leg_id: `bus_xfer1_${rt1.id}`,
+    mode: 'bus',
+    line_name: `Route ${rt1.route_number} • ${rt1.service_type}`,
+    route_number: rt1.route_number,
+    direction: rt1.direction,
+    stop_count: seg1.length - 1,
+    operator: rt1.operator,
+    service_category: rt1.service_type,
+    from_stop: sOrig.name,
+    to_stop: sXfer.name,
+    from_coordinates: { lat: sOrig.lat, lng: sOrig.lng },
+    to_coordinates: { lat: sXfer.lat, lng: sXfer.lng },
+    duration_minutes: estimateBusDuration(d1, rt1.frequency_min, rt1.fare_rule === 'wb_ac_bus'),
+    fare_inr: fd1.amount_inr || 10,
+    fare_details: fd1,
+    walking_meters: 0,
+    distance_meters: d1,
+    instructions: `Board Bus ${rt1.route_number} (${rt1.direction}) at ${sOrig.name} for ${
+      seg1.length - 1
+    } stops; alight at interchange ${sXfer.name}.`,
+    intermediate_stops: seg1.slice(1, -1).map((s) => BUS_DATA.stops[s].name),
+    schedule_frequency_min: rt1.frequency_min,
+    crowd_status: 'Moderate-High',
+    status_label: 'VERIFIED',
+    geometry: seg1.map((s) => [BUS_DATA.stops[s].lat, BUS_DATA.stops[s].lng]),
+  });
+
+  const fd2 = buildLegFareDetails('bus', d2 / 1000, '', rt2.fare_rule);
+  legs.push({
+    leg_id: `bus_xfer2_${rt2.id}`,
+    mode: 'bus',
+    line_name: `Route ${rt2.route_number} • ${rt2.service_type}`,
+    route_number: rt2.route_number,
+    direction: rt2.direction,
+    stop_count: seg2.length - 1,
+    operator: rt2.operator,
+    service_category: rt2.service_type,
+    from_stop: sXfer.name,
+    to_stop: sDest.name,
+    from_coordinates: { lat: sXfer.lat, lng: sXfer.lng },
+    to_coordinates: { lat: sDest.lat, lng: sDest.lng },
+    duration_minutes: estimateBusDuration(d2, rt2.frequency_min, rt2.fare_rule === 'wb_ac_bus'),
+    fare_inr: fd2.amount_inr || 10,
+    fare_details: fd2,
+    walking_meters: 0,
+    distance_meters: d2,
+    instructions: `Transfer at ${sXfer.name} to Bus ${rt2.route_number} (${rt2.direction}) for ${
+      seg2.length - 1
+    } stops; alight at ${sDest.name}.`,
+    intermediate_stops: seg2.slice(1, -1).map((s) => BUS_DATA.stops[s].name),
+    schedule_frequency_min: rt2.frequency_min,
+    crowd_status: 'Moderate-High',
+    status_label: 'VERIFIED',
+    geometry: seg2.map((s) => [BUS_DATA.stops[s].lat, BUS_DATA.stops[s].lng]),
+  });
+
+  if (walkD > 15) {
+    legs.push(
+      makeWalkLeg(
+        legs.length,
+        sDest.name,
+        dest.name,
+        { lat: sDest.lat, lng: sDest.lng },
+        dest.coordinates,
+        walkD,
+        Math.max(1, Math.round(walkD / 75)),
+        `Walk ${walkD}m from ${sDest.name} Bus Stop to ${dest.name}.`
+      )
+    );
+  }
+
+  return finalizeCandidate(
+    `bus_1xfer_${rt1.route_number}_${rt2.route_number}`,
+    `Bus ${rt1.route_number} → ${rt2.route_number} (via ${sXfer.name})`,
+    '2-Bus Transfer Corridor',
+    legs,
+    false,
+    `${sOrig.name} → ${sXfer.name} → ${sDest.name}`
+  );
+}
+
+function buildSpecialBackboneCandidates(origin: PlacePoint, dest: PlacePoint): RawCandidate[] {
+  // Build backbone graph for Ferry, Suburban Rail, Heritage Tram, and Feeder+Hub trips
+  const hubMap = new Map(VERIFIED_HUBS.map((h) => [h.id, h]));
+  interface BBEdge {
+    to: string;
+    line_id: string;
+    line_name: string;
+    mode: TransitMode;
+    duration: number;
+    walking_meters: number;
+    distance_meters: number;
+    freq: number;
+    crowd: string;
+    desc?: string;
+  }
+  const adj = new Map<string, BBEdge[]>();
+  for (const h of VERIFIED_HUBS) adj.set(h.id, []);
+
+  for (const [lid, line] of Object.entries(NETWORK.lines)) {
+    for (let i = 0; i < line.stops.length - 1; i++) {
+      const u = hubMap.get(line.stops[i]);
+      const v = hubMap.get(line.stops[i + 1]);
+      if (!u || !v) continue;
+      const distM = Math.round(
+        haversineMetersCoords(u.coordinates.lat, u.coordinates.lng, v.coordinates.lat, v.coordinates.lng)
+      );
+      const segMin =
+        line.mode === 'metro'
+          ? Math.max(2, Math.round((distM / 1000 / 34) * 60 + 0.5))
+          : line.mode === 'ferry'
+          ? Math.max(6, Math.round(distM / 240))
+          : line.mode === 'train'
+          ? Math.max(4, Math.round(distM / 480))
+          : Math.max(line.avg_segment_min || 6, Math.round((distM / 1000 / 16) * 60));
+
+      adj.get(u.id)?.push({
+        to: v.id,
+        line_id: lid,
+        line_name: line.name,
+        mode: line.mode,
+        duration: segMin,
+        walking_meters: 0,
+        distance_meters: distM,
+        freq: line.frequency_min,
+        crowd: line.crowd_status,
+      });
+      adj.get(v.id)?.push({
+        to: u.id,
+        line_id: lid,
+        line_name: line.name,
+        mode: line.mode,
+        duration: segMin,
+        walking_meters: 0,
+        distance_meters: distM,
+        freq: line.frequency_min,
+        crowd: line.crowd_status,
+      });
+    }
+  }
+
+  for (const w of NETWORK.walking_links) {
+    if (!hubMap.has(w.from) || !hubMap.has(w.to)) continue;
+    for (const [a, b] of [
+      [w.from, w.to],
+      [w.to, w.from],
+    ]) {
+      adj.get(a)?.push({
+        to: b,
+        line_id: 'walk_link',
+        line_name: 'Pedestrian Interchange Walk',
+        mode: 'walking',
+        duration: w.duration_min,
+        walking_meters: w.walking_meters,
+        distance_meters: w.walking_meters,
+        freq: 1,
+        crowd: 'Low',
+        desc: w.description,
+      });
+    }
+  }
+
+  const nearHubs = (c: Coordinates) =>
+    VERIFIED_HUBS.map((h) => ({
+      hub: h,
+      dm: Math.round(haversineMetersCoords(c.lat, c.lng, h.coordinates.lat, h.coordinates.lng)),
+    }))
+      .sort((a, b) => a.dm - b.dm)
+      .slice(0, 3);
+
+  const origHubs = nearHubs(origin.coordinates);
+  const destHubs = nearHubs(dest.coordinates);
+  const results: RawCandidate[] = [];
+  const seenSig = new Set<string>();
+
+  const variants: { label: string; penalty: Set<TransitMode> }[] = [
+    { label: 'Ferry_Rail', penalty: new Set<TransitMode>(['bus', 'auto', 'tram']) },
+    { label: 'Suburban_Auto', penalty: new Set<TransitMode>(['metro', 'ferry', 'tram']) },
+    { label: 'Tram_Rail', penalty: new Set<TransitMode>(['metro', 'auto']) },
   ];
 
-  return modeDefs.map(({ mode, label, infeasibleReason }) => {
-    const matching = candidates.filter((c) => c.primary_modes.includes(mode));
-    if (matching.length > 0) {
-      const best = matching.reduce((a, b) =>
-        a.total_duration_minutes <= b.total_duration_minutes ? a : b
-      );
-      const fd = best.fare_details || buildClientFareDetails(mode, best.total_fare_inr);
-      const fareDisp =
-        mode === 'taxi' && fd.fare_min_inr && fd.fare_max_inr
-          ? `₹${Math.round(fd.fare_min_inr)}–₹${Math.round(fd.fare_max_inr)}`
-          : best.total_fare_inr === 0
-            ? '₹0 (Free)'
-            : `₹${Math.round(best.total_fare_inr)}`;
+  for (const variant of variants) {
+    let foundVariant = false;
+    for (const { hub: oh, dm: dmO } of origHubs) {
+      if (dmO > 2500 || foundVariant) continue;
+      for (const { hub: dh, dm: dmD } of destHubs) {
+        if (dmD > 2500 || oh.id === dh.id) continue;
 
+        const dist: Record<string, number> = { [oh.id]: 0 };
+        const prev: Record<string, { u: string; e: BBEdge }> = {};
+        const pq: [number, string][] = [[0, oh.id]];
+        const vis = new Set<string>();
+
+        while (pq.length > 0) {
+          pq.sort((a, b) => a[0] - b[0]);
+          const [d, u] = pq.shift()!;
+          if (u === dh.id) break;
+          if (vis.has(u)) continue;
+          vis.add(u);
+          for (const e of adj.get(u) || []) {
+            let w = e.duration;
+            if (variant.penalty.has(e.mode)) w += 65;
+            if (e.mode === 'walking') w += e.walking_meters / 250;
+            if (d + w < (dist[e.to] ?? 1e9)) {
+              dist[e.to] = d + w;
+              prev[e.to] = { u, e };
+              pq.push([d + w, e.to]);
+            }
+          }
+        }
+        if (!prev[dh.id]) continue;
+
+        const path: { u: string; v: string; e: BBEdge }[] = [];
+        let cur = dh.id;
+        while (cur !== oh.id) {
+          const p = prev[cur];
+          path.push({ u: p.u, v: cur, e: p.e });
+          cur = p.u;
+        }
+        path.reverse();
+
+        // Compress path
+        interface TempLeg {
+          _line_id: string;
+          leg: TransitLeg;
+        }
+        const core: TempLeg[] = [];
+        path.forEach(({ u, v, e }, idx) => {
+          const hu = hubMap.get(u)!;
+          const hv = hubMap.get(v)!;
+          const prevCore = core[core.length - 1];
+          if (prevCore && prevCore._line_id === e.line_id && e.mode !== 'walking') {
+            prevCore.leg.to_stop = hv.name;
+            prevCore.leg.to_coordinates = { lat: hv.coordinates.lat, lng: hv.coordinates.lng };
+            prevCore.leg.duration_minutes += e.duration;
+            prevCore.leg.distance_meters = (prevCore.leg.distance_meters || 0) + e.distance_meters;
+            prevCore.leg.intermediate_stops.push(hu.name);
+            prevCore.leg.geometry?.push([hv.coordinates.lat, hv.coordinates.lng]);
+          } else {
+            core.push({
+              _line_id: e.line_id,
+              leg: {
+                leg_id: `bb_${idx}_${e.line_id}`,
+                mode: e.mode,
+                line_name: e.line_name,
+                from_stop: hu.name,
+                to_stop: hv.name,
+                from_coordinates: { lat: hu.coordinates.lat, lng: hu.coordinates.lng },
+                to_coordinates: { lat: hv.coordinates.lat, lng: hv.coordinates.lng },
+                duration_minutes: e.duration,
+                fare_inr: 0,
+                walking_meters: e.walking_meters,
+                distance_meters: e.distance_meters,
+                instructions: e.desc || `Take ${e.line_name} from ${hu.name} to ${hv.name}.`,
+                intermediate_stops: [],
+                schedule_frequency_min: e.freq,
+                crowd_status: e.crowd,
+                status_label: e.mode === 'bus' || e.mode === 'auto' ? 'ESTIMATED' : 'VERIFIED',
+                geometry: [
+                  [hu.coordinates.lat, hu.coordinates.lng],
+                  [hv.coordinates.lat, hv.coordinates.lng],
+                ],
+              },
+            });
+          }
+        });
+
+        const coreLegs = core.map(({ _line_id, leg }) => {
+          const fd = buildLegFareDetails(leg.mode, (leg.distance_meters || 0) / 1000, _line_id);
+          leg.fare_inr = fd.amount_inr || 0;
+          leg.fare_details = fd;
+          if (leg.mode !== 'walking') {
+            const waitM = Math.min(5, Math.max(2, Math.round(leg.schedule_frequency_min * 0.4)));
+            leg.duration_minutes += waitM;
+            const stopsN = leg.intermediate_stops.length + 1;
+            leg.stop_count = stopsN;
+            const via = leg.intermediate_stops.length
+              ? ` via ${leg.intermediate_stops.slice(0, 3).join(', ')}`
+              : '';
+            leg.instructions = `Board ${leg.line_name} at ${leg.from_stop}. Travel ${stopsN} stop${
+              stopsN !== 1 ? 's' : ''
+            }${via} to ${leg.to_stop}.`;
+          }
+          return leg;
+        });
+
+        const modesUsed = coreLegs.filter((l) => l.mode !== 'walking').map((l) => l.mode);
+        if (modesUsed.length === 0 || modesUsed.every((m) => m === 'metro') || modesUsed.every((m) => m === 'bus')) {
+          continue;
+        }
+
+        const legs: TransitLeg[] = [];
+        if (dmO > 15) {
+          if (dmO <= 1150) {
+            legs.push(
+              makeWalkLeg(
+                0,
+                origin.name,
+                oh.name,
+                origin.coordinates,
+                oh.coordinates,
+                dmO,
+                Math.max(1, Math.round(dmO / 75)),
+                `Walk ${dmO}m to ${oh.name}.`
+              )
+            );
+          } else {
+            const roadM = Math.round(dmO * 1.25);
+            const aMin = Math.max(6, Math.round((roadM / 1000 / 18) * 60 + 3));
+            const fd = buildLegFareDetails('auto', dmO / 1000);
+            legs.push({
+              leg_id: `bb_acc_${legs.length}`,
+              mode: 'auto',
+              line_name: `Feeder Auto to ${oh.name}`,
+              from_stop: origin.name,
+              to_stop: oh.name,
+              from_coordinates: origin.coordinates,
+              to_coordinates: oh.coordinates,
+              duration_minutes: aMin,
+              fare_inr: fd.amount_inr || 12,
+              fare_details: fd,
+              walking_meters: 0,
+              distance_meters: roadM,
+              instructions: `Take shared auto (${(roadM / 1000).toFixed(1)} km, ~${aMin} min) to ${oh.name}.`,
+              intermediate_stops: [],
+              schedule_frequency_min: 4,
+              crowd_status: 'Moderate',
+              status_label: 'ESTIMATED',
+              geometry: [
+                [origin.coordinates.lat, origin.coordinates.lng],
+                [oh.coordinates.lat, oh.coordinates.lng],
+              ],
+            });
+          }
+        }
+
+        legs.push(...coreLegs);
+
+        if (dmD > 15) {
+          if (dmD <= 1150) {
+            legs.push(
+              makeWalkLeg(
+                legs.length,
+                dh.name,
+                dest.name,
+                dh.coordinates,
+                dest.coordinates,
+                dmD,
+                Math.max(1, Math.round(dmD / 75)),
+                `Walk ${dmD}m from ${dh.name} to ${dest.name}.`
+              )
+            );
+          } else {
+            const roadM = Math.round(dmD * 1.25);
+            const aMin = Math.max(6, Math.round((roadM / 1000 / 18) * 60 + 3));
+            const fd = buildLegFareDetails('auto', dmD / 1000);
+            legs.push({
+              leg_id: `bb_eg_${legs.length}`,
+              mode: 'auto',
+              line_name: `Last-Mile Auto from ${dh.name}`,
+              from_stop: dh.name,
+              to_stop: dest.name,
+              from_coordinates: dh.coordinates,
+              to_coordinates: dest.coordinates,
+              duration_minutes: aMin,
+              fare_inr: fd.amount_inr || 12,
+              fare_details: fd,
+              walking_meters: 0,
+              distance_meters: roadM,
+              instructions: `Take shared auto (${(roadM / 1000).toFixed(1)} km, ~${aMin} min) to ${dest.name}.`,
+              intermediate_stops: [],
+              schedule_frequency_min: 4,
+              crowd_status: 'Moderate',
+              status_label: 'ESTIMATED',
+              geometry: [
+                [dh.coordinates.lat, dh.coordinates.lng],
+                [dest.coordinates.lat, dest.coordinates.lng],
+              ],
+            });
+          }
+        }
+
+        const sig = legs
+          .filter((l) => l.mode !== 'walking')
+          .map((l) => l.line_name)
+          .join('|');
+        if (!seenSig.has(sig)) {
+          seenSig.add(sig);
+          const uniqueModes = Array.from(
+            new Set(modesUsed.map((m) => m.charAt(0).toUpperCase() + m.slice(1)))
+          );
+          results.push(
+            finalizeCandidate(
+              `bb_${variant.label}_${oh.id}_${dh.id}`,
+              `Multimodal (${uniqueModes.join(' + ')})`,
+              'Multimodal Transit',
+              legs,
+              false,
+              `${origin.name} → ${dest.name} via ${uniqueModes.join(' + ')}`
+            )
+          );
+          foundVariant = true;
+          break;
+        }
+      }
+    }
+  }
+  return results;
+}
+
+function buildDirectSurfaceFallbacks(
+  origin: PlacePoint,
+  dest: PlacePoint,
+  hasVerifiedBus: boolean
+): RawCandidate[] {
+  const directM = haversineMetersCoords(
+    origin.coordinates.lat,
+    origin.coordinates.lng,
+    dest.coordinates.lat,
+    dest.coordinates.lng
+  );
+  const roadM = Math.max(350, Math.round(directM * 1.32));
+  const results: RawCandidate[] = [];
+
+  const taxiKm = roadM / 1000;
+  const taxiDur = Math.max(7, Math.round((taxiKm / 20.5) * 60 + 4));
+  const tFare = buildLegFareDetails('taxi', taxiKm);
+  results.push(
+    finalizeCandidate(
+      `direct_taxi_${origin.id}_${dest.id}`,
+      'Direct Yellow Metered Taxi / Cab',
+      'Door-to-Door Road Cab',
+      [
+        {
+          leg_id: 'taxi_direct_0',
+          mode: 'taxi',
+          line_name: 'Kolkata Metered Yellow Taxi / App Cab',
+          from_stop: origin.name,
+          to_stop: dest.name,
+          from_coordinates: origin.coordinates,
+          to_coordinates: dest.coordinates,
+          duration_minutes: taxiDur,
+          fare_inr: tFare.amount_inr || 30,
+          fare_details: tFare,
+          walking_meters: 0,
+          distance_meters: roadM,
+          instructions: `Take a metered yellow taxi or cab directly from ${origin.name} to ${
+            dest.name
+          } (~${taxiKm.toFixed(1)} km via road; ₹30 first 2 km + ₹15/km calculated tariff).`,
+          intermediate_stops: [],
+          schedule_frequency_min: 2,
+          crowd_status: 'Private',
+          status_label: 'ESTIMATED',
+          geometry: [
+            [origin.coordinates.lat, origin.coordinates.lng],
+            [dest.coordinates.lat, dest.coordinates.lng],
+          ],
+          service_category: 'Metered Yellow Taxi',
+        },
+      ],
+      false,
+      `Door-to-door taxi (${taxiKm.toFixed(1)} km)`
+    )
+  );
+
+  if (!hasVerifiedBus) {
+    const busKm = roadM / 1000;
+    const busDur = Math.max(12, Math.round((busKm / 16) * 60 + 7));
+    const bFare = buildLegFareDetails('bus', busKm, '', 'wb_ordinary_bus');
+    results.push(
+      finalizeCandidate(
+        `fallback_bus_${origin.id}_${dest.id}`,
+        'Local Bus / Arterial Corridor (Route Number Unverified)',
+        'Unmapped Surface Bus Corridor',
+        [
+          {
+            leg_id: 'bus_fallback_0',
+            mode: 'bus',
+            line_name: 'Local Surface Bus / Shuttle (Ask locally for route board)',
+            from_stop: origin.name,
+            to_stop: dest.name,
+            from_coordinates: origin.coordinates,
+            to_coordinates: dest.coordinates,
+            duration_minutes: busDur,
+            fare_inr: bFare.amount_inr || 10,
+            fare_details: bFare,
+            walking_meters: 0,
+            distance_meters: roadM,
+            instructions: `No direct single route number was verified in our OSM bus database between ${origin.name} and ${dest.name}; take a local arterial bus or shared auto corridor along ~${busKm.toFixed(
+              1
+            )} km.`,
+            intermediate_stops: [],
+            schedule_frequency_min: 14,
+            crowd_status: 'High',
+            status_label: 'ESTIMATED',
+            geometry: [
+              [origin.coordinates.lat, origin.coordinates.lng],
+              [dest.coordinates.lat, dest.coordinates.lng],
+            ],
+            service_category: 'Estimated Arterial Corridor',
+          },
+        ],
+        true,
+        'Estimated arterial corridor (exact route number not verified)'
+      )
+    );
+  }
+
+  const crossesHooghly =
+    (origin.coordinates.lng < 88.344) !== (dest.coordinates.lng < 88.344);
+  const walkBaseM = crossesHooghly
+    ? haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, 22.5851, 88.3468) +
+      haversineMetersCoords(22.5851, 88.3468, dest.coordinates.lat, dest.coordinates.lng)
+    : directM;
+
+  if (walkBaseM <= 7000) {
+    const walkM = Math.max(60, Math.round(walkBaseM * 1.15));
+    const walkDur = Math.max(2, Math.round(walkM / 75));
+    results.push(
+      finalizeCandidate(
+        `direct_walk_${origin.id}_${dest.id}`,
+        `Direct Pedestrian Walk${crossesHooghly ? ' (via Howrah Bridge)' : ''}`,
+        'Zero-Cost Pedestrian Route',
+        [
+          makeWalkLeg(
+            0,
+            origin.name,
+            dest.name,
+            origin.coordinates,
+            dest.coordinates,
+            walkM,
+            walkDur,
+            `Walk directly (${(walkM / 1000).toFixed(1)} km${
+              crossesHooghly ? ' via Howrah Bridge' : ''
+            }, ~${walkDur} min) from ${origin.name} to ${dest.name}.`
+          ),
+        ],
+        false,
+        `${walkM}m pedestrian walk`
+      )
+    );
+  }
+
+  return results;
+}
+
+const PREFERENCE_WEIGHTS: Record<
+  string,
+  { duration: number; cost: number; walking: number; transfers: number }
+> = {
+  Fastest: { duration: 0.52, cost: 0.14, walking: 0.14, transfers: 0.2 },
+  Cheapest: { duration: 0.14, cost: 0.52, walking: 0.14, transfers: 0.2 },
+  'Least Walking': { duration: 0.15, cost: 0.15, walking: 0.5, transfers: 0.2 },
+  'Fewest Transfers': { duration: 0.2, cost: 0.15, walking: 0.15, transfers: 0.5 },
+  'Best Overall': { duration: 0.34, cost: 0.24, walking: 0.18, transfers: 0.24 },
+};
+
+function scoreAndRankOptions(
+  rawJourneys: RawCandidate[],
+  preference: string
+): { options: JourneyOption[]; executiveExplanation: string } {
+  if (rawJourneys.length === 0) {
+    return {
+      options: [],
+      executiveExplanation: 'No multimodal paths discovered between the selected locations.',
+    };
+  }
+  const weights = PREFERENCE_WEIGHTS[preference] || PREFERENCE_WEIGHTS['Best Overall'];
+  const maxDur = Math.max(...rawJourneys.map((j) => j.total_duration_minutes), 15);
+  const maxCost = Math.max(...rawJourneys.map((j) => j.total_fare_inr), 30);
+  const maxWalk = Math.max(...rawJourneys.map((j) => j.total_walking_meters), 1200);
+  const maxTrans = Math.max(...rawJourneys.map((j) => j.total_transfers), 2);
+
+  const scored = rawJourneys.map((j) => {
+    const durNorm = 100 - (j.total_duration_minutes / maxDur) * 75;
+    const costNorm = 100 - (j.total_fare_inr / maxCost) * 78;
+    const walkNorm = 100 - (j.total_walking_meters / maxWalk) * 65;
+    const transNorm = Math.max(0, 100 - (j.total_transfers / maxTrans) * 70);
+
+    let score =
+      weights.duration * durNorm +
+      weights.cost * costNorm +
+      weights.walking * walkNorm +
+      weights.transfers * transNorm;
+
+    if (preference === 'Best Overall') {
+      if (j.primary_modes.includes('metro')) score += 9;
+      else if (j.primary_modes.includes('ferry')) score += 5;
+      else if (j.primary_modes.includes('taxi')) score -= 10;
+      if (j._unverified) score -= 14;
+    } else if (j._unverified) {
+      score -= 8;
+    }
+
+    const clamped = Math.round(Math.min(99.5, Math.max(5.0, score)) * 10) / 10;
+    return { ...j, jis_score: clamped };
+  });
+
+  if (preference === 'Fastest') {
+    scored.sort(
+      (a, b) =>
+        a.total_duration_minutes - b.total_duration_minutes ||
+        b.jis_score - a.jis_score ||
+        a.total_fare_inr - b.total_fare_inr
+    );
+  } else if (preference === 'Cheapest') {
+    scored.sort(
+      (a, b) =>
+        a.total_fare_inr - b.total_fare_inr ||
+        a.total_duration_minutes - b.total_duration_minutes ||
+        b.jis_score - a.jis_score
+    );
+  } else if (preference === 'Least Walking') {
+    scored.sort(
+      (a, b) =>
+        a.total_walking_meters - b.total_walking_meters ||
+        b.jis_score - a.jis_score ||
+        a.total_duration_minutes - b.total_duration_minutes
+    );
+  } else if (preference === 'Fewest Transfers') {
+    scored.sort(
+      (a, b) =>
+        a.total_transfers - b.total_transfers ||
+        b.jis_score - a.jis_score ||
+        a.total_duration_minutes - b.total_duration_minutes
+    );
+  } else {
+    scored.sort(
+      (a, b) =>
+        b.jis_score - a.jis_score ||
+        a.total_duration_minutes - b.total_duration_minutes ||
+        a.total_fare_inr - b.total_fare_inr
+    );
+  }
+
+  const minDur = Math.min(...scored.map((r) => r.total_duration_minutes));
+  const minFare = Math.min(...scored.map((r) => r.total_fare_inr));
+  const minWalk = Math.min(...scored.map((r) => r.total_walking_meters));
+
+  const options: JourneyOption[] = scored.map((r, idx) => {
+    const rank = idx + 1;
+    const advs: string[] = [];
+    if (r.total_duration_minutes === minDur) advs.push(`Fastest option (${minDur} min)`);
+    if (r.total_fare_inr === minFare) advs.push(`Lowest fare (₹${minFare})`);
+    if (r.total_walking_meters <= minWalk + 50) advs.push('Minimal walking distance');
+    if (r.total_transfers === 0) advs.push('Direct single-vehicle trip');
+    if (r.primary_modes.includes('metro')) advs.push('Grade-separated Metro avoids surface road congestion');
+    else if (r.primary_modes.includes('ferry')) advs.push('Scenic traffic-free Hooghly river crossing');
+    if (advs.length === 0) advs.push('Balanced cost and travel speed');
+
+    const disadvs: string[] = [];
+    if (r.total_walking_meters > 750) disadvs.push(`Includes ${r.total_walking_meters}m total walk`);
+    if (r.total_transfers >= 2) disadvs.push(`Requires ${r.total_transfers} vehicle transfers`);
+    if (r.total_fare_inr > minFare * 2.5 && r.total_fare_inr > 60) {
+      disadvs.push('Higher out-of-pocket fare');
+    }
+    if (r._unverified) disadvs.push('Route number not verified in bus DB');
+    if (disadvs.length === 0) disadvs.push('Standard Kolkata peak-hour headway applies');
+
+    const sacParts: string[] = [];
+    if (r.total_duration_minutes > minDur + 4) {
+      sacParts.push(`+${r.total_duration_minutes - minDur} min slower than fastest`);
+    }
+    if (r.total_fare_inr > minFare) {
+      sacParts.push(`+₹${Math.round(r.total_fare_inr - minFare)} vs cheapest`);
+    }
+    if (r.total_walking_meters > minWalk + 100) {
+      sacParts.push(`+${r.total_walking_meters - minWalk}m extra walk`);
+    }
+    const sacText =
+      sacParts.length > 0
+        ? sacParts.join(' • ')
+        : 'Optimal trade-off across speed, cost, and reliability';
+
+    const fareLabel = r.fare_details?.fare_type === 'official' ? 'Official' : 'Estimated';
+    const { _unverified, ...cleanOpt } = r;
+
+    return {
+      ...cleanOpt,
+      rank,
+      is_recommended: rank === 1,
+      recommendation_reason: `Ranked #${rank} for ${preference} (JIS ${r.jis_score}/100): ${
+        r.summary
+      }. Total ~${r.total_duration_minutes} min, ₹${Math.round(r.total_fare_inr)} (${fareLabel}), ${
+        r.total_transfers
+      } transfer${r.total_transfers !== 1 ? 's' : ''}, ${r.total_walking_meters}m walk.`,
+      advantages: advs,
+      disadvantages: disadvs,
+      sacrifices: sacText,
+    };
+  });
+
+  const best = options[0];
+  const executiveExplanation = `Recommended for '${preference}': ${best.title} — ${
+    best.total_duration_minutes
+  } min • ₹${Math.round(best.total_fare_inr)} (${
+    best.fare_details?.fare_type.toUpperCase() || 'EST'
+  }) • ${best.total_transfers} transfer${best.total_transfers !== 1 ? 's' : ''}.`;
+
+  return { options, executiveExplanation };
+}
+
+function evaluateModeFeasibility(
+  origin: PlacePoint,
+  dest: PlacePoint,
+  candidates: RawCandidate[]
+): ModeFeasibilityItem[] {
+  const modesOrder: [TransitMode, string][] = [
+    ['metro', 'Metro Rail'],
+    ['bus', 'City / AC Bus'],
+    ['ferry', 'Hooghly Ferry'],
+    ['train', 'Suburban Rail'],
+    ['tram', 'Heritage Tram'],
+    ['auto', 'Auto / Feeder'],
+    ['taxi', 'Yellow Taxi / Cab'],
+    ['walking', 'Walking'],
+  ];
+  const directM = haversineMetersCoords(
+    origin.coordinates.lat,
+    origin.coordinates.lng,
+    dest.coordinates.lat,
+    dest.coordinates.lng
+  );
+  const nearMOrig = findNearestMetroStations(origin.coordinates, 2200, 1);
+  const nearMDest = findNearestMetroStations(dest.coordinates, 2200, 1);
+  const hubById = new Map(VERIFIED_HUBS.map((h) => [h.id, h]));
+
+  const nearHub = (c: Coordinates, ids: string[], maxM: number) =>
+    ids.some((id) => {
+      const h = hubById.get(id);
+      return (
+        h &&
+        haversineMetersCoords(c.lat, c.lng, h.coordinates.lat, h.coordinates.lng) <= maxM
+      );
+    });
+
+  const nearTramOrig = nearHub(origin.coordinates, ['esplanade_hub', 'college_street', 'blue_shyambazar'], 950);
+  const nearTramDest = nearHub(dest.coordinates, ['esplanade_hub', 'college_street', 'blue_shyambazar'], 950);
+  const nearFerryOrig = nearHub(origin.coordinates, ['howrah_ghat', 'fairlie_ghat', 'babu_ghat'], 1500);
+  const nearFerryDest = nearHub(dest.coordinates, ['howrah_ghat', 'fairlie_ghat', 'babu_ghat'], 1500);
+
+  return modesOrder.map(([mKey, mLabel]) => {
+    let matching = candidates.filter(
+      (c) => c.primary_modes.includes(mKey) && (mKey !== 'bus' || !c._unverified)
+    );
+    if (matching.length === 0 && mKey === 'bus') {
+      matching = candidates.filter((c) => c.primary_modes.includes(mKey));
+    }
+    if (matching.length > 0) {
+      const best = [...matching].sort(
+        (a, b) => a.total_duration_minutes - b.total_duration_minutes
+      )[0];
+      const fd = best.fare_details!;
+      const ft = fd.fare_type;
+      const fareTxt =
+        best.total_fare_inr === 0
+          ? 'Free'
+          : (ft === 'estimated' || ft === 'calculated') &&
+            fd.fare_min_inr &&
+            fd.fare_max_inr &&
+            fd.fare_max_inr > fd.fare_min_inr
+          ? `₹${Math.round(fd.fare_min_inr)}–₹${Math.round(fd.fare_max_inr)}`
+          : `₹${Math.round(best.total_fare_inr)}`;
+      const bl = mKey === 'bus' ? best.legs.find((l) => l.mode === 'bus' && l.route_number) : null;
+      const extraName = bl ? ` (e.g. Route ${bl.route_number})` : '';
       return {
-        mode,
-        label,
+        mode: mKey,
+        label: mLabel,
         status: 'Available',
         feasible: true,
-        reason: `Feasible via ${best.title} (~${best.total_duration_minutes} min).`,
-        fare_display: fareDisp,
-        fare_type: fd.fare_type,
+        reason: `Verified corridor available${extraName} via ${best.corridor_type}.`,
+        fare_display: fareTxt,
+        fare_type: ft,
         pricing_source: fd.pricing_source,
         estimated_duration_min: best.total_duration_minutes,
       };
     }
 
-    const status =
-      osrmFailed && (mode === 'taxi' || mode === 'bus')
-        ? 'Route information incomplete'
-        : mode === 'metro' || mode === 'bus'
-          ? 'No supported route found'
-          : "Can't go using this route";
-
+    if (mKey === 'metro') {
+      const reason =
+        nearMOrig.length > 0 &&
+        nearMDest.length > 0 &&
+        nearMOrig[0].station.id !== nearMDest[0].station.id
+          ? `${nearMOrig[0].station.short_line} (${nearMOrig[0].station.name}) does not directly connect to ${nearMDest[0].station.short_line} (${nearMDest[0].station.name}) on the active Metro network.`
+          : `No connected operational Metro path covers both ${origin.name} and ${dest.name} within station access range.`;
+      return {
+        mode: mKey,
+        label: mLabel,
+        status: "Can't go using this route",
+        feasible: false,
+        reason,
+        fare_display: 'Unavailable',
+        fare_type: 'unavailable',
+        pricing_source: 'Metro Railway Kolkata Official Slabs',
+      };
+    }
+    if (mKey === 'ferry') {
+      return {
+        mode: mKey,
+        label: mLabel,
+        status: "Can't go using this route",
+        feasible: false,
+        reason:
+          nearFerryOrig && nearFerryDest
+            ? 'River crossing route does not directly bridge these points.'
+            : 'Origin and destination do not flank active WBTIDC Hooghly Launch Ferry piers.',
+        fare_display: 'Unavailable',
+        fare_type: 'unavailable',
+        pricing_source: 'WBTIDC Hooghly Launch Tariff',
+      };
+    }
+    if (mKey === 'tram') {
+      return {
+        mode: mKey,
+        label: mLabel,
+        status: "Can't go using this route",
+        feasible: false,
+        reason:
+          nearTramOrig && nearTramDest
+            ? 'No direct operational tram alignment connects both points.'
+            : 'Active Heritage Tram operates only along Esplanade – College Street – Shyambazar (Route 5).',
+        fare_display: 'Unavailable',
+        fare_type: 'unavailable',
+        pricing_source: 'WBTC Heritage Tram Tariff',
+      };
+    }
+    if (mKey === 'train') {
+      return {
+        mode: mKey,
+        label: mLabel,
+        status: 'No supported route found',
+        feasible: false,
+        reason: `No direct Eastern Suburban EMU corridor links ${origin.name} and ${dest.name}.`,
+        fare_display: 'Unavailable',
+        fare_type: 'unavailable',
+        pricing_source: 'Eastern Railway EMU Tariff',
+      };
+    }
+    if (mKey === 'walking') {
+      return {
+        mode: mKey,
+        label: mLabel,
+        status: "Can't go using this route",
+        feasible: false,
+        reason: `Direct distance (~${(directM / 1000).toFixed(1)} km) exceeds 7 km safe pedestrian threshold.`,
+        fare_display: 'Unavailable',
+        fare_type: 'unavailable',
+        pricing_source: 'Pedestrian Threshold (>7 km)',
+      };
+    }
     return {
-      mode,
-      label,
-      status,
+      mode: mKey,
+      label: mLabel,
+      status: 'No supported route found',
       feasible: false,
-      reason: infeasibleReason,
+      reason: `No direct ${mLabel.toLowerCase()} option generated for this corridor.`,
       fare_display: 'Unavailable',
       fare_type: 'unavailable',
-      pricing_source: 'Not applicable for this route',
-      estimated_duration_min: null,
+      pricing_source: 'Local Transit Estimate',
     };
   });
 }
 
-function buildDynamicFeeders(coords: Coordinates): SurroundingStop[] {
-  const ranked = VERIFIED_KOLKATA_HUBS.map((h) => ({
-    hub: h,
-    dist: Math.round(haversineMeters(coords, h.coordinates)),
-  }))
-    .filter((item) => item.dist <= 3500)
-    .sort((a, b) => a.dist - b.dist)
-    .slice(0, 3);
-
-  return ranked.map(({ hub, dist }) => ({
-    id: hub.id,
-    name: hub.name,
-    mode: (hub.available_modes[0] || 'bus') as TransitMode,
-    distance_meters: dist,
-    walking_min: Math.max(1, Math.round(dist / 75)),
-    description: `Nearest verified ${hub.zone} hub (${(dist / 1000).toFixed(2)} km away).`,
-  }));
-}
-
-function placePointToLocationItem(point: PlacePoint): LocationItem {
-  const existing = HUB_MAP.get(point.id);
-  if (existing) return existing;
-  const feeders = buildDynamicFeeders(point.coordinates);
+function toLocationItem(point: PlacePoint, feeders: SurroundingStop[]): LocationItem {
+  const known = VERIFIED_HUBS.find((h) => h.id === point.id);
+  if (known) return known;
   return {
     id: point.id,
     name: point.name,
-    category: 'custom_point',
+    category: 'geocoded_point',
     coordinates: point.coordinates,
-    zone: point.zone,
-    description: point.subtitle || `Selected point (${point.coordinates.lat.toFixed(4)}, ${point.coordinates.lng.toFixed(4)})`,
-    available_modes: feeders.length > 0 ? ['auto', 'bus', 'taxi', 'walking'] : ['taxi', 'walking'],
-    nearby_landmarks: feeders.map((f) => f.name),
+    zone: point.zone || 'Kolkata Metropolitan',
+    description: `Dynamic Kolkata point (${point.source}) near verified Metro & bus corridors.`,
+    available_modes: Array.from(
+      new Set([...feeders.map((f) => f.mode), 'bus', 'taxi', 'walking'])
+    ) as TransitMode[],
+    nearby_landmarks: feeders.slice(0, 3).map((f) => f.name),
     surrounding_stops: feeders,
     accessibility: {
       wheelchair_accessible: true,
@@ -405,683 +2142,139 @@ function placePointToLocationItem(point: PlacePoint): LocationItem {
       elevator_present: false,
       escalators: false,
       crowd_index: 'Moderate',
-      data_confidence: 'ESTIMATED',
+      data_confidence: point.source === 'verified_hub' ? 'VERIFIED' : 'ESTIMATED',
     },
     data_status: point.source === 'verified_hub' ? 'VERIFIED' : 'ESTIMATED',
   };
 }
 
-interface GraphEdge {
-  to: string;
-  lineId: string;
-  lineName: string;
-  mode: TransitMode;
-  duration: number;
-  distanceMeters: number;
-  frequencyMin: number;
-  statusLabel: 'VERIFIED' | 'ESTIMATED';
-}
+export async function computeLocalJourneyPlan(
+  origin: PlacePoint,
+  destination: PlacePoint,
+  preference = 'Best Overall',
+  allowedModes?: TransitMode[]
+): Promise<PlanJourneyResponse> {
+  if (!isWithinKolkataBounds(origin.coordinates) || !isWithinKolkataBounds(destination.coordinates)) {
+    throw new Error(
+      'Kolkata One serves Kolkata & Howrah metropolitan area only. Selected coordinates are outside the Kolkata service area.'
+    );
+  }
+  const directM = haversineMetersCoords(
+    origin.coordinates.lat,
+    origin.coordinates.lng,
+    destination.coordinates.lat,
+    destination.coordinates.lng
+  );
+  if (origin.id === destination.id || directM < 40) {
+    throw new Error('Origin and Destination are identical or less than 40 meters apart.');
+  }
 
-function findClientDijkstraRoute(originHubId: string, destHubId: string): JourneyOption | null {
-  if (originHubId === destHubId) return null;
-  const adj: Record<string, GraphEdge[]> = {};
-  VERIFIED_KOLKATA_HUBS.forEach((h) => {
-    adj[h.id] = [];
-  });
+  const originFeeders = buildDynamicFeeders(origin.coordinates);
+  const destFeeders = buildDynamicFeeders(destination.coordinates);
 
-  Object.entries(NETWORK.lines).forEach(([lineId, line]) => {
-    for (let i = 0; i < line.stops.length - 1; i++) {
-      const u = line.stops[i];
-      const v = line.stops[i + 1];
-      const hU = HUB_MAP.get(u);
-      const hV = HUB_MAP.get(v);
-      if (!hU || !hV) continue;
-      const t =
-        line.travel_times_between_stops_min[`${u}|${v}`] ??
-        line.travel_times_between_stops_min[`${v}|${u}`] ??
-        4;
-      const dist = Math.round(haversineMeters(hU.coordinates, hV.coordinates));
-      const base: Omit<GraphEdge, 'to'> = {
-        lineId,
-        lineName: line.name,
-        mode: line.mode,
-        duration: t,
-        distanceMeters: dist,
-        frequencyMin: line.frequency_peak_min ?? line.frequency_min ?? 10,
-        statusLabel: line.mode === 'bus' || line.mode === 'auto' ? 'ESTIMATED' : 'VERIFIED',
-      };
-      adj[u].push({ ...base, to: v });
-      adj[v].push({ ...base, to: u });
-    }
-  });
+  const metroCands = buildMetroCandidates(origin, destination);
+  const busCands = buildVerifiedBusCandidates(origin, destination);
+  const backboneCands = buildSpecialBackboneCandidates(origin, destination);
+  const surfaceCands = buildDirectSurfaceFallbacks(origin, destination, busCands.length > 0);
 
-  NETWORK.walking_links.forEach((link) => {
-    if (adj[link.from] && adj[link.to]) {
-      const wEdge = {
-        lineId: `walk_${link.from}_${link.to}`,
-        lineName: 'Pedestrian Connector',
-        mode: 'walking' as TransitMode,
-        duration: link.duration_min,
-        distanceMeters: link.distance_meters,
-        frequencyMin: 1,
-        statusLabel: 'VERIFIED' as const,
-      };
-      adj[link.from].push({ ...wEdge, to: link.to });
-      adj[link.to].push({ ...wEdge, to: link.from });
-    }
-  });
-
-  // Simple priority queue via sorted array (graph has 18 nodes)
-  type NodeState = { cost: number; node: string; curLine: string | null; path: Array<GraphEdge & { from: string }> };
-  const queue: NodeState[] = [{ cost: 0, node: originHubId, curLine: null, path: [] }];
-  const bestCost = new Map<string, number>();
-  let found: Array<GraphEdge & { from: string }> | null = null;
-
-  while (queue.length > 0) {
-    queue.sort((a, b) => a.cost - b.cost);
-    const cur = queue.shift()!;
-    if (cur.node === destHubId) {
-      found = cur.path;
-      break;
-    }
-    const key = `${cur.node}__${cur.curLine || ''}`;
-    if ((bestCost.get(key) ?? Infinity) <= cur.cost) continue;
-    bestCost.set(key, cur.cost);
-
-    for (const edge of adj[cur.node] || []) {
-      const penalty = cur.curLine === null || cur.curLine === edge.lineId ? 0 : 5;
-      const nextCost = cur.cost + edge.duration + penalty;
-      const nextKey = `${edge.to}__${edge.lineId}`;
-      if ((bestCost.get(nextKey) ?? Infinity) > nextCost) {
-        queue.push({
-          cost: nextCost,
-          node: edge.to,
-          curLine: edge.lineId,
-          path: [...cur.path, { ...edge, from: cur.node }],
-        });
-      }
+  const combined = [...metroCands, ...busCands, ...backboneCands, ...surfaceCands];
+  const deduped: RawCandidate[] = [];
+  const seenSig = new Set<string>();
+  for (const c of combined) {
+    const sig = `${c.title}|${c.total_duration_minutes}|${c.total_fare_inr}`;
+    if (!seenSig.has(sig)) {
+      seenSig.add(sig);
+      deduped.push(c);
     }
   }
 
-  if (!found || found.length === 0) return null;
-
-  // Group consecutive edges on the same line
-  const groups: Array<Array<GraphEdge & { from: string }>> = [];
-  for (const step of found) {
-    const lastGrp = groups[groups.length - 1];
-    if (lastGrp && lastGrp[lastGrp.length - 1].lineId === step.lineId) {
-      lastGrp.push(step);
-    } else {
-      groups.push([step]);
-    }
+  const feasibility = evaluateModeFeasibility(origin, destination, deduped);
+  let filtered = deduped;
+  if (allowedModes && allowedModes.length > 0) {
+    const allowedSet = new Set(allowedModes.map((m) => m.toLowerCase()));
+    filtered = deduped.filter((c) => c.primary_modes.some((m) => allowedSet.has(m)));
   }
 
-  const legs: TransitLeg[] = [];
-  const modes: string[] = [];
+  if (filtered.length === 0) {
+    throw new Error("Can't go using the selected transport modes between these Kolkata locations.");
+  }
 
-  groups.forEach((seg, idx) => {
-    const first = seg[0];
-    const last = seg[seg.length - 1];
-    const fromHub = HUB_MAP.get(first.from)!;
-    const toHub = HUB_MAP.get(last.to)!;
-    if (!modes.includes(first.mode)) modes.push(first.mode);
-    const lineMeta = NETWORK.lines[first.lineId];
-    const segDur = seg.reduce((s, e) => s + e.duration, 0);
-    const segDist = seg.reduce((s, e) => s + e.distanceMeters, 0);
-    const interStops = seg.slice(0, -1).map((s) => HUB_MAP.get(s.to)?.name || s.to);
-    const poly: [number, number][] = [
-      [fromHub.coordinates.lat, fromHub.coordinates.lng],
-      ...seg.map((s) => {
-        const h = HUB_MAP.get(s.to)!;
-        return [h.coordinates.lat, h.coordinates.lng] as [number, number];
-      }),
-    ];
-
-    const fare =
-      first.mode === 'walking'
-        ? 0
-        : first.mode === 'metro'
-          ? calculateKolkataMetroFare(segDist, first.lineId)
-          : lineMeta?.fare ??
-            lineMeta?.flat_fare ??
-            Math.min(
-              lineMeta?.max_fare ?? 25,
-              (lineMeta?.base_fare ?? 5) + Math.max(0, seg.length - 1) * 3
-            );
-
-    legs.push({
-      leg_id: `client_leg_${idx}_${first.lineId}`,
-      mode: first.mode,
-      line_name: first.lineName,
-      from_stop: fromHub.name,
-      to_stop: toHub.name,
-      from_coordinates: fromHub.coordinates,
-      to_coordinates: toHub.coordinates,
-      duration_minutes: segDur,
-      fare_inr: fare,
-      fare_details: buildClientFareDetails(first.mode, fare),
-      walking_meters: first.mode === 'walking' ? segDist : 120,
-      distance_meters: segDist,
-      instructions:
-        first.mode === 'walking'
-          ? `Walk ${segDist}m along pedestrian connector from ${fromHub.name} to ${toHub.name}.`
-          : `Board ${first.lineName} at ${fromHub.name}. Travel ${seg.length} stop(s) to ${toHub.name}.`,
-      intermediate_stops: interStops,
-      schedule_frequency_min: first.frequencyMin,
-      crowd_status: first.mode === 'metro' ? 'Moderate' : 'High',
-      status_label: first.statusLabel,
-      geometry: poly,
-    });
-  });
-
-  const transfers = Math.max(0, legs.filter((l) => l.mode !== 'walking').length - 1);
-  const totalDur = legs.reduce((s, l) => s + l.duration_minutes, 0) + transfers * 4;
-  const totalFare = legs.reduce((s, l) => s + l.fare_inr, 0);
-  const totalWalk = legs.reduce((s, l) => s + l.walking_meters, 0);
-  const totalDist = legs.reduce((s, l) => s + (l.distance_meters || 0), 0);
+  const { options, executiveExplanation } = scoreAndRankOptions(filtered, preference);
 
   return {
-    route_id: `client_graph_${originHubId}_${destHubId}`,
-    title: `Multimodal ${modes.filter((m) => m !== 'walking').map((m) => m.toUpperCase()).join(' + ') || 'Transit'} Corridor`,
-    summary: `Connected Kolkata transit path via ${legs.map((l) => l.line_name.split('(')[0].trim()).join(' → ')}.`,
-    primary_modes: modes,
-    total_duration_minutes: totalDur,
-    total_fare_inr: totalFare,
-    total_walking_meters: totalWalk,
-    total_distance_meters: totalDist,
-    total_transfers: transfers,
-    jis_score: 90,
-    rank: 1,
-    is_recommended: true,
-    recommendation_reason: 'Optimal multimodal path discovered across Kolkata transit lines.',
-    advantages: ['Verified Kolkata transit network geometry', `${transfers} vehicle transfer(s)`],
-    disadvantages: [],
-    sacrifices: 'Standard schedule frequency waits apply.',
-    legs,
-    corridor_type: 'Multimodal Graph Corridor',
-    environmental_impact: modes.every((m) => ['metro', 'train', 'tram', 'walking'].includes(m))
-      ? 'Low Carbon (Electric Transit)'
-      : 'Mixed Urban Transit',
-    data_confidence: 'VERIFIED (Published Schedules) & ESTIMATED (Road)',
+    origin: toLocationItem(origin, originFeeders),
+    destination: toLocationItem(destination, destFeeders),
+    preference_applied: preference,
+    total_options_found: options.length,
+    recommended_route_id: options[0]?.route_id || '',
+    executive_explanation: executiveExplanation,
+    options,
+    mode_feasibility: feasibility,
+    nearby_origin_feeder: originFeeders,
+    nearby_destination_feeder: destFeeders,
+    timestamp: new Date().toISOString(),
   };
 }
 
-function scoreAndRankOptions(options: JourneyOption[], preference: string): JourneyOption[] {
-  if (options.length === 0) return [];
-  const w = WEIGHTS[preference] || WEIGHTS['Best Overall'];
-
-  const minDur = Math.min(...options.map((o) => o.total_duration_minutes));
-  const maxDur = Math.max(...options.map((o) => o.total_duration_minutes));
-  const minCost = Math.min(...options.map((o) => o.total_fare_inr));
-  const maxCost = Math.max(...options.map((o) => o.total_fare_inr));
-  const minWalk = Math.min(...options.map((o) => o.total_walking_meters));
-  const maxWalk = Math.max(...options.map((o) => o.total_walking_meters));
-  const minTrans = Math.min(...options.map((o) => o.total_transfers));
-  const maxTrans = Math.max(...options.map((o) => o.total_transfers));
-
-  const normRatio = (val: number, min: number, max: number) => {
-    if (max === min) return 1.0;
-    if (min > 0 && val > 0) return Math.min(1.0, Math.max(0.0, min / val));
-    return 1.0 - (val - min) / (max - min);
-  };
-
-  const scored = options.map((opt) => {
-    const raw =
-      normRatio(opt.total_duration_minutes, minDur, maxDur) * w.time +
-      normRatio(opt.total_fare_inr, minCost, maxCost) * w.cost +
-      normRatio(opt.total_walking_meters, minWalk, maxWalk) * w.walking +
-      normRatio(opt.total_transfers, minTrans, maxTrans) * w.transfers;
-    const jis = Math.round((35 + raw * 63) * 10) / 10;
-    return { ...opt, jis_score: jis };
-  });
-
-  scored.sort((a, b) => b.jis_score - a.jis_score);
-
-  return scored.map((opt, idx) => ({
-    ...opt,
-    rank: idx + 1,
-    is_recommended: idx === 0,
-    recommendation_reason:
-      idx === 0
-        ? `Ranked #1 under '${preference}' (${opt.total_duration_minutes} min, ₹${opt.total_fare_inr}, ${opt.total_transfers} transfers).`
-        : `Alternative ranked #${idx + 1} (${opt.total_duration_minutes} min, ₹${opt.total_fare_inr}).`,
-  }));
-}
-
-/**
- * Enrich road/walking legs on the top 4 JourneyOptions with real OSRM street geometry & turn-by-turn steps.
- */
-async function enrichLegsWithOsrm(options: JourneyOption[]): Promise<JourneyOption[]> {
-  const enriched = await Promise.all(
-    options.map(async (opt, idx) => {
-      if (idx >= 4) return opt;
-      const updatedLegs = await Promise.all(
-        opt.legs.map(async (leg) => {
-          const isRoadOrWalk = ['taxi', 'bus', 'auto', 'walking'].includes(leg.mode);
-          const alreadyDetailed = leg.geometry && leg.geometry.length > 4 && leg.steps && leg.steps.length > 0;
-          if (!isRoadOrWalk || alreadyDetailed) return leg;
-
-          const profile = leg.mode === 'walking' ? 'foot' : 'driving';
-          const { route } = await fetchOsrmRoute(
-            leg.from_coordinates,
-            leg.to_coordinates,
-            profile,
-            leg.mode,
-            leg.line_name
-          );
-          if (!route) return leg;
-
-          return {
-            ...leg,
-            distance_meters: route.distanceMeters,
-            walking_meters: leg.mode === 'walking' ? route.distanceMeters : leg.walking_meters,
-            geometry: route.geometry,
-            steps: route.steps,
-          };
-        })
-      );
-
-      const totalDistanceM = updatedLegs.reduce(
-        (s, l) => s + (l.distance_meters || haversineMeters(l.from_coordinates, l.to_coordinates)),
-        0
-      );
-      return {
-        ...opt,
-        legs: updatedLegs,
-        total_distance_meters: totalDistanceM,
-      };
-    })
-  );
-
-  return enriched;
-}
-
-/**
- * Main Dynamic Journey Planning Entrypoint.
- * Works between ANY two valid locations (Kolkata verified hubs, Kolkata addresses, or global addresses).
- */
 export async function planDynamicJourney(
   origin: PlacePoint,
   destination: PlacePoint,
-  preference: string = 'Best Overall',
+  preference = 'Best Overall',
   allowedModes?: TransitMode[]
 ): Promise<PlanJourneyResponse> {
-  if (!origin || !destination) {
-    throw new Error('Both origin and destination must be selected.');
-  }
+  const API_BASE =
+    (typeof import.meta !== 'undefined' &&
+      (import.meta as { env?: Record<string, string> }).env?.VITE_API_URL) ||
+    '/api';
 
-  if (!isWithinKolkataBounds(origin.coordinates) || !isWithinKolkataBounds(destination.coordinates)) {
-    throw new Error(
-      'Kolkata One exclusively serves Kolkata & Howrah metropolitan area. Please select locations within Kolkata.'
-    );
-  }
+  const bodyPayload = {
+    origin: {
+      id: origin.source === 'verified_hub' ? origin.id : undefined,
+      name: origin.name,
+      coordinates: origin.coordinates,
+      zone: origin.zone,
+      source: origin.source,
+    },
+    destination: {
+      id: destination.source === 'verified_hub' ? destination.id : undefined,
+      name: destination.name,
+      coordinates: destination.coordinates,
+      zone: destination.zone,
+      source: destination.source,
+    },
+    preference,
+    allowed_modes: allowedModes && allowedModes.length > 0 ? allowedModes : undefined,
+  };
 
-  const straightDistM = haversineMeters(origin.coordinates, destination.coordinates);
-  if (straightDistM < 40 || origin.id === destination.id) {
-    throw new Error('Starting location and destination are identical or within 40 meters.');
-  }
-
-  const origNearHubs = buildDynamicFeeders(origin.coordinates);
-  const destNearHubs = buildDynamicFeeders(destination.coordinates);
-  const insideKolkataNetwork = origNearHubs.length > 0 && destNearHubs.length > 0;
-
-  // 1. Try FastAPI backend first when running locally with backend server
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch('/api/journeys/plan', {
+    const tid = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(`${API_BASE}/journeys/plan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyPayload),
       signal: controller.signal,
-      body: JSON.stringify({
-        origin: {
-          id: HUB_MAP.has(origin.id) ? origin.id : undefined,
-          name: origin.name,
-          coordinates: origin.coordinates,
-          zone: origin.zone,
-          source: origin.source,
-        },
-        destination: {
-          id: HUB_MAP.has(destination.id) ? destination.id : undefined,
-          name: destination.name,
-          coordinates: destination.coordinates,
-          zone: destination.zone,
-          source: destination.source,
-        },
-        preference,
-        allowed_modes: allowedModes && allowedModes.length > 0 ? allowedModes : undefined,
-      }),
     });
-    clearTimeout(timer);
-
-    if (res.ok) {
-      const data: PlanJourneyResponse = await res.json();
-      if (data.options && data.options.length > 0) {
-        data.options = await enrichLegsWithOsrm(data.options);
-        return data;
-      }
-    } else if (res.status === 400) {
-      const errBody = await res.json().catch(() => ({}));
-      throw new Error(errBody.detail || 'Invalid origin/destination pair.');
+    clearTimeout(tid);
+    const contentType = resp.headers.get('content-type') || '';
+    if (resp.ok && contentType.includes('application/json')) {
+      return (await resp.json()) as PlanJourneyResponse;
     }
-  } catch (err: any) {
-    if (err?.message?.includes('Invalid') || err?.message?.includes('identical')) {
+    if (resp.status === 400 && contentType.includes('application/json')) {
+      const errData = (await resp.json()) as { detail?: string };
+      throw new Error(errData.detail || 'Invalid journey request.');
+    }
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.includes('Kolkata') ||
+        err.message.includes('identical') ||
+        err.message.includes('meters apart'))
+    ) {
       throw err;
     }
-    // Proceed cleanly to client-side dynamic engine + OSRM when backend is unavailable (e.g. static preview)
+    // Fallback cleanly to local client parity solver
   }
 
-  // 2. Client-side Dynamic Multimodal + OSRM Engine
-  const candidates: JourneyOption[] = [];
-
-  if (insideKolkataNetwork) {
-    const oHub = HUB_MAP.get(origNearHubs[0].id)!;
-    const dHub = HUB_MAP.get(destNearHubs[0].id)!;
-    const oDistM = Math.round(haversineMeters(origin.coordinates, oHub.coordinates));
-    const dDistM = Math.round(haversineMeters(dHub.coordinates, destination.coordinates));
-
-    const core = findClientDijkstraRoute(oHub.id, dHub.id);
-    if (core) {
-      const wrappedLegs: TransitLeg[] = [];
-      let extraTransfers = 0;
-
-      if (oDistM > 80) {
-        const isWalk = oDistM <= 750;
-        const accessMode: TransitMode = isWalk ? 'walking' : oDistM <= 3500 ? 'auto' : 'taxi';
-        const dur = isWalk ? Math.max(2, Math.round(oDistM / 75)) : Math.max(4, Math.round((oDistM / 1000) / 18 * 60 + 2));
-        const fare = isWalk ? 0 : oDistM <= 3500 ? Math.max(10, Math.round((oDistM / 1000) * 8)) : Math.max(40, Math.round(30 + (oDistM / 1000) * 15));
-        if (!isWalk) extraTransfers += 1;
-        wrappedLegs.push({
-          leg_id: 'client_access',
-          mode: accessMode,
-          line_name: isWalk ? 'Walk to Transit Hub' : accessMode === 'auto' ? 'Shared Auto / Toto Access' : 'Feeder Cab Connect',
-          from_stop: origin.name,
-          to_stop: oHub.name,
-          from_coordinates: origin.coordinates,
-          to_coordinates: oHub.coordinates,
-          duration_minutes: dur,
-          fare_inr: fare,
-          walking_meters: isWalk ? oDistM : 50,
-          distance_meters: oDistM,
-          instructions: `${isWalk ? 'Walk' : `Take ${accessMode}`} ${(oDistM / 1000).toFixed(2)} km to ${oHub.name}.`,
-          intermediate_stops: [],
-          schedule_frequency_min: isWalk ? 1 : 3,
-          crowd_status: 'Moderate',
-          status_label: 'ESTIMATED',
-        });
-      }
-
-      wrappedLegs.push(...core.legs);
-
-      if (dDistM > 80) {
-        const isWalk = dDistM <= 750;
-        const egressMode: TransitMode = isWalk ? 'walking' : dDistM <= 3500 ? 'auto' : 'taxi';
-        const dur = isWalk ? Math.max(2, Math.round(dDistM / 75)) : Math.max(4, Math.round((dDistM / 1000) / 18 * 60 + 2));
-        const fare = isWalk ? 0 : dDistM <= 3500 ? Math.max(10, Math.round((dDistM / 1000) * 8)) : Math.max(40, Math.round(30 + (dDistM / 1000) * 15));
-        if (!isWalk) extraTransfers += 1;
-        wrappedLegs.push({
-          leg_id: 'client_egress',
-          mode: egressMode,
-          line_name: isWalk ? 'Last-Mile Walk' : egressMode === 'auto' ? 'Last-Mile Shared Auto / Toto' : 'Last-Mile Cab',
-          from_stop: dHub.name,
-          to_stop: destination.name,
-          from_coordinates: dHub.coordinates,
-          to_coordinates: destination.coordinates,
-          duration_minutes: dur,
-          fare_inr: fare,
-          walking_meters: isWalk ? dDistM : 50,
-          distance_meters: dDistM,
-          instructions: `${isWalk ? 'Walk' : `Take ${egressMode}`} ${(dDistM / 1000).toFixed(2)} km to ${destination.name}.`,
-          intermediate_stops: [],
-          schedule_frequency_min: isWalk ? 1 : 3,
-          crowd_status: 'Moderate',
-          status_label: 'ESTIMATED',
-        });
-      }
-
-      const modes = Array.from(new Set(wrappedLegs.map((l) => l.mode)));
-      candidates.push({
-        ...core,
-        route_id: `dyn_multimodal_${oHub.id}_${dHub.id}`,
-        title: `Multimodal Transit via ${oHub.name.split('(')[0].trim()}`,
-        summary: `Combines Kolkata's verified transit spine with first/last-mile access between ${origin.name} and ${destination.name}.`,
-        primary_modes: modes,
-        total_duration_minutes: wrappedLegs.reduce((s, l) => s + l.duration_minutes, 0) + extraTransfers * 2,
-        total_fare_inr: wrappedLegs.reduce((s, l) => s + l.fare_inr, 0),
-        total_walking_meters: wrappedLegs.reduce((s, l) => s + l.walking_meters, 0),
-        total_distance_meters: wrappedLegs.reduce((s, l) => s + (l.distance_meters || 0), 0),
-        total_transfers: core.total_transfers + extraTransfers,
-        legs: wrappedLegs,
-      });
-    }
-  }
-
-  // 3. Query real OSRM Driving Route (supports Taxi & Bus corridor anywhere on the globe)
-  const drivingRes = await fetchOsrmRoute(
-    origin.coordinates,
-    destination.coordinates,
-    'driving',
-    'taxi',
-    'Road Corridor (OSRM Verified Geometry)'
-  );
-  const osrmFailed = !drivingRes.route && !drivingRes.noRoute;
-
-  if (drivingRes.noRoute && candidates.length === 0) {
-    throw new Error(
-      'No drivable road or Kolkata transit route could be found between these two locations.'
-    );
-  }
-
-  if (drivingRes.route) {
-    const km = drivingRes.route.distanceMeters / 1000;
-    // Taxi option (OSRM real road distance + WB metered estimate)
-    const taxiFare = Math.max(35, Math.round(30 + Math.max(0, km - 2) * 16));
-    const taxiFareDetails = buildClientFareDetails('taxi', taxiFare);
-    candidates.push({
-      route_id: 'osrm_direct_taxi',
-      title: 'Kolkata Yellow Taxi / Cab (Door-to-Door)',
-      summary: `Real OpenStreetMap road corridor (${km.toFixed(1)} km) with turn-by-turn street navigation.`,
-      primary_modes: ['taxi'],
-      total_duration_minutes: drivingRes.route.durationMinutes,
-      total_fare_inr: taxiFare,
-      fare_details: taxiFareDetails,
-      total_walking_meters: 30,
-      total_distance_meters: drivingRes.route.distanceMeters,
-      total_transfers: 0,
-      jis_score: 80,
-      rank: 1,
-      is_recommended: false,
-      recommendation_reason: 'Door-to-door road journey using live OpenStreetMap street geometry.',
-      advantages: [`Door-to-door ${km.toFixed(1)} km road route`, 'Zero vehicle transfers'],
-      disadvantages: ['Subject to road congestion; live cab availability unavailable'],
-      sacrifices: 'Higher metered fare compared to public metro or bus.',
-      legs: [
-        {
-          leg_id: 'leg_osrm_taxi',
-          mode: 'taxi',
-          line_name: km > 45 ? 'Intercity Highway / Cab' : 'Yellow Taxi / App Cab',
-          from_stop: origin.name,
-          to_stop: destination.name,
-          from_coordinates: origin.coordinates,
-          to_coordinates: destination.coordinates,
-          duration_minutes: drivingRes.route.durationMinutes,
-          fare_inr: taxiFare,
-          walking_meters: 30,
-          distance_meters: drivingRes.route.distanceMeters,
-          instructions:
-            drivingRes.route.steps[0]?.instruction ||
-            `Drive ${km.toFixed(1)} km towards ${destination.name}.`,
-          intermediate_stops: [],
-          schedule_frequency_min: 4,
-          crowd_status: 'Private',
-          status_label: 'ESTIMATED',
-          geometry: drivingRes.route.geometry,
-          steps: drivingRes.route.steps,
-        },
-      ],
-      corridor_type: 'Door-to-Door Road Route (OSRM)',
-      environmental_impact: 'Standard Road Vehicle',
-      data_confidence: 'VERIFIED (OSM Street Geometry) & ESTIMATED (Duration/Fare)',
-    });
-
-    // Surface Bus Corridor estimate if inside Kolkata metropolitan region (<= 45 km)
-    if (km <= 45) {
-      const busMinutes = Math.round(drivingRes.route.durationMinutes * 1.45 + 6);
-      const busFare = Math.min(45, Math.max(10, Math.round(10 + km * 1.2)));
-      candidates.push({
-        route_id: 'osrm_surface_bus',
-        title: 'Surface City Bus Corridor (Estimated)',
-        summary: `Economical surface road route (${km.toFixed(1)} km) along main thoroughfares.`,
-        primary_modes: ['bus'],
-        total_duration_minutes: busMinutes,
-        total_fare_inr: busFare,
-        total_walking_meters: 280,
-        total_distance_meters: drivingRes.route.distanceMeters,
-        total_transfers: 0,
-        jis_score: 78,
-        rank: 2,
-        is_recommended: false,
-        recommendation_reason: `Lowest-cost surface fare (~₹${busFare}) along ${km.toFixed(1)} km road corridor.`,
-        advantages: [`Lowest estimated road fare (₹${busFare})`, 'Direct arterial bus corridor'],
-        disadvantages: ['Live bus GPS unavailable; slower during peak bridge/junction congestion'],
-        sacrifices: `Takes ~${Math.max(5, busMinutes - drivingRes.route.durationMinutes)} mins longer than direct taxi.`,
-        legs: [
-          {
-            leg_id: 'leg_osrm_bus',
-            mode: 'bus',
-            line_name: 'WBTC / Private City Bus Corridor',
-            from_stop: origin.name,
-            to_stop: destination.name,
-            from_coordinates: origin.coordinates,
-            to_coordinates: destination.coordinates,
-            duration_minutes: busMinutes,
-            fare_inr: busFare,
-            walking_meters: 280,
-            distance_meters: drivingRes.route.distanceMeters,
-            instructions: `Walk to nearest bus stop and travel ${km.toFixed(1)} km towards ${destination.name}.`,
-            intermediate_stops: [],
-            schedule_frequency_min: 10,
-            crowd_status: 'High',
-            status_label: 'ESTIMATED',
-            geometry: drivingRes.route.geometry,
-            steps: drivingRes.route.steps.map((s) => ({ ...s, mode: 'bus' })),
-          },
-        ],
-        corridor_type: 'Surface Public Bus (Estimated)',
-        environmental_impact: 'Shared Public Transit',
-        data_confidence: 'VERIFIED (OSM Geometry) & ESTIMATED (Bus Timing/Fare)',
-      });
-    }
-  }
-
-  // 4. Walking option if <= 10 km straight line
-  if (straightDistM <= 10000) {
-    const walkRes = await fetchOsrmRoute(
-      origin.coordinates,
-      destination.coordinates,
-      'foot',
-      'walking',
-      'Pedestrian Walkway'
-    );
-    if (walkRes.route && walkRes.route.distanceMeters <= 12000) {
-      const walkMin = Math.max(2, Math.round(walkRes.route.distanceMeters / 75));
-      candidates.push({
-        route_id: 'osrm_walking',
-        title: 'Direct Pedestrian Walk',
-        summary: `Zero-cost walkable path (${(walkRes.route.distanceMeters / 1000).toFixed(2)} km) via street footpaths.`,
-        primary_modes: ['walking'],
-        total_duration_minutes: walkMin,
-        total_fare_inr: 0,
-        total_walking_meters: walkRes.route.distanceMeters,
-        total_distance_meters: walkRes.route.distanceMeters,
-        total_transfers: 0,
-        jis_score: 70,
-        rank: 3,
-        is_recommended: false,
-        recommendation_reason: 'Zero fare and zero transfers via pedestrian footpaths.',
-        advantages: ['₹0 fare', 'Zero waiting time or transfers', 'Zero emissions'],
-        disadvantages: walkRes.route.distanceMeters > 2000 ? ['Longer walking distance'] : [],
-        sacrifices: 'Exposed to outdoor weather conditions.',
-        legs: [
-          {
-            leg_id: 'leg_osrm_walk',
-            mode: 'walking',
-            line_name: 'Pedestrian Route',
-            from_stop: origin.name,
-            to_stop: destination.name,
-            from_coordinates: origin.coordinates,
-            to_coordinates: destination.coordinates,
-            duration_minutes: walkMin,
-            fare_inr: 0,
-            walking_meters: walkRes.route.distanceMeters,
-            distance_meters: walkRes.route.distanceMeters,
-            instructions:
-              walkRes.route.steps[0]?.instruction ||
-              `Walk ${(walkRes.route.distanceMeters / 1000).toFixed(2)} km towards ${destination.name}.`,
-            intermediate_stops: [],
-            schedule_frequency_min: 1,
-            crowd_status: 'Open',
-            status_label: 'VERIFIED',
-            geometry: walkRes.route.geometry,
-            steps: walkRes.route.steps,
-          },
-        ],
-        corridor_type: 'Pedestrian Walkway',
-        environmental_impact: 'Zero Emissions (Walking)',
-        data_confidence: 'VERIFIED (OSM Street Network)',
-      });
-    }
-  }
-
-  if (candidates.length === 0) {
-    throw new Error(
-      'Unable to reach routing provider (OSRM) and locations are outside Kolkata transit hub coverage. Please check your network connection and retry.'
-    );
-  }
-
-  const modeFeasibility = evaluateClientModeFeasibility(
-    origin,
-    destination,
-    candidates,
-    osrmFailed
-  );
-
-  // Apply transport mode filter if user toggled specific modes
-  let filtered = candidates;
-  if (allowedModes && allowedModes.length > 0) {
-    const modeSet = new Set(allowedModes.map((m) => m.toLowerCase()));
-    const matched = candidates.filter((c) =>
-      c.primary_modes.some((m) => modeSet.has(m.toLowerCase()))
-    );
-    if (matched.length === 0) {
-      throw new Error(
-        `Can't go using selected mode(s) (${allowedModes.join(', ')}). Check the Feasibility & Fare Comparison panel below for supported options.`
-      );
-    }
-    filtered = matched;
-  }
-
-  const enriched = await enrichLegsWithOsrm(filtered);
-  const ranked = scoreAndRankOptions(enriched, preference).map((opt) => ({
-    ...opt,
-    fare_details:
-      opt.fare_details ||
-      buildClientFareDetails(opt.primary_modes[0] || 'bus', opt.total_fare_inr),
-  }));
-
-  return {
-    origin: placePointToLocationItem(origin),
-    destination: placePointToLocationItem(destination),
-    preference_applied: preference,
-    total_options_found: ranked.length,
-    recommended_route_id: ranked[0]?.route_id || '',
-    executive_explanation: ranked[0]
-      ? `Under '${preference}', ${ranked[0].title} achieved ${ranked[0].jis_score}/100 JIS. ${ranked[0].recommendation_reason}`
-      : 'No routes generated.',
-    options: ranked,
-    mode_feasibility: modeFeasibility,
-    nearby_origin_feeder: origNearHubs,
-    nearby_destination_feeder: destNearHubs,
-    timestamp: new Date().toLocaleTimeString(),
-  };
+  return computeLocalJourneyPlan(origin, destination, preference, allowedModes);
 }

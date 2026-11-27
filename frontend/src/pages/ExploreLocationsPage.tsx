@@ -4,6 +4,7 @@ import { LocationItem, PlacePoint } from '../types';
 import { MapComponent } from '../components/MapComponent';
 import { ModeIcon } from '../components/ModeIcon';
 import { hubToPlacePoint, searchDynamicLocations } from '../services/locationService';
+import { useKolkataTheme } from '../context/themeCore';
 
 interface ExploreLocationsPageProps {
   locations: LocationItem[];
@@ -14,6 +15,7 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
   locations,
   onSelectRoute,
 }) => {
+  const { simpleMode } = useKolkataTheme();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedZone, setSelectedZone] = useState('All');
   const [selectedMode, setSelectedMode] = useState('All');
@@ -68,19 +70,31 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
 
   return (
     <div className="space-y-6 pb-12 k1-animate-page">
-      <div className="bg-[#0D1627] rounded-3xl p-5 sm:p-6 border border-slate-800 shadow-xl space-y-4">
+      <div
+        className="rounded-3xl p-5 sm:p-6 border space-y-4"
+        style={{
+          backgroundColor: 'var(--k1-bg-surface)',
+          borderColor: 'var(--k1-border)',
+          boxShadow: 'var(--k1-shadow-card)',
+        }}
+      >
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">
-            Kolkata Transit & Neighbourhood Explorer
+          <h2 className="text-xl sm:text-2xl font-bold" style={{ color: 'var(--k1-text-primary)' }}>
+            {simpleMode ? 'Places in Kolkata' : 'Kolkata Transit & Neighbourhood Explorer'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#94A3B8] mt-1">
-            Browse verified Kolkata transit hubs or search any local street, ward, or landmark within the Kolkata service area.
+          <p className="text-xs sm:text-sm mt-1" style={{ color: 'var(--k1-text-secondary)' }}>
+            {simpleMode
+              ? 'Find major railway stations, metro stops, ferry piers, and neighbourhoods around Kolkata.'
+              : 'Browse verified Kolkata transit hubs or search any local street, ward, or landmark within the Kolkata service area.'}
           </p>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search
+              className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+              style={{ color: 'var(--k1-text-muted)' }}
+            />
             <input
               type="text"
               placeholder="Search Kolkata hubs or neighbourhoods (e.g. Shyambazar, Behala, Victoria Memorial)..."
@@ -89,7 +103,12 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleKolkataOsmSearch();
               }}
-              className="w-full text-xs sm:text-sm pl-10 pr-4 py-3 rounded-xl border border-slate-700 bg-[#070D19] text-[#F1F5F9] placeholder-[#64748B] focus:bg-[#131F35] focus:outline-none focus:ring-2 focus:ring-[#06D6C8]/30 transition-all"
+              className="w-full text-xs sm:text-sm pl-10 pr-4 py-3 rounded-xl border focus:outline-none transition-all"
+              style={{
+                backgroundColor: 'var(--k1-bg-elevated)',
+                borderColor: 'var(--k1-border)',
+                color: 'var(--k1-text-primary)',
+              }}
             />
           </div>
 
@@ -97,7 +116,8 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
             type="button"
             onClick={handleKolkataOsmSearch}
             disabled={searchingGlobal || searchQuery.trim().length < 2}
-            className="px-4 py-3 rounded-xl bg-[#06D6C8] hover:bg-[#00B8AC] disabled:opacity-50 text-[#070D19] text-xs font-extrabold flex items-center justify-center gap-2 shrink-0 min-h-[44px]"
+            className="px-4 py-3 rounded-xl text-white text-xs font-extrabold flex items-center justify-center gap-2 shrink-0 min-h-[44px] disabled:opacity-50"
+            style={{ backgroundColor: 'var(--k1-primary)' }}
           >
             {searchingGlobal ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -109,9 +129,18 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
         </div>
 
         {globalResults.length > 0 && (
-          <div className="p-3 rounded-2xl bg-[#131F35] border border-[#06D6C8]/30 space-y-2">
-            <div className="text-[11px] font-bold text-[#06D6C8] uppercase tracking-wider">
-              Kolkata OpenStreetMap Results for "{searchQuery}"
+          <div
+            className="p-3 rounded-2xl border space-y-2"
+            style={{
+              backgroundColor: 'var(--k1-bg-elevated)',
+              borderColor: 'var(--k1-border-strong)',
+            }}
+          >
+            <div
+              className="text-[11px] font-bold uppercase tracking-wider"
+              style={{ color: 'var(--k1-primary)' }}
+            >
+              Kolkata OpenStreetMap Results for &ldquo;{searchQuery}&rdquo;
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {globalResults.map((place) => (
@@ -139,11 +168,19 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
                       data_status: 'ESTIMATED',
                     })
                   }
-                  className="p-3 rounded-xl bg-[#070D19] border border-slate-700 hover:border-[#06D6C8] cursor-pointer flex items-center justify-between gap-2"
+                  className="p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-2"
+                  style={{
+                    backgroundColor: 'var(--k1-bg-surface)',
+                    borderColor: 'var(--k1-border)',
+                  }}
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#F1F5F9] truncate">{place.name}</div>
-                    <div className="text-[10px] text-[#94A3B8] truncate">{place.subtitle}</div>
+                    <div className="text-xs font-bold truncate" style={{ color: 'var(--k1-text-primary)' }}>
+                      {place.name}
+                    </div>
+                    <div className="text-[10px] truncate" style={{ color: 'var(--k1-text-secondary)' }}>
+                      {place.subtitle}
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -151,7 +188,8 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
                       e.stopPropagation();
                       onSelectRoute(place, defaultSectorV());
                     }}
-                    className="text-[11px] font-bold text-[#06D6C8] hover:underline shrink-0"
+                    className="text-[11px] font-bold hover:underline shrink-0"
+                    style={{ color: 'var(--k1-primary)' }}
                   >
                     Route →
                   </button>
@@ -161,33 +199,58 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
           </div>
         )}
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-800 text-xs">
+        <div
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t text-xs"
+          style={{ borderColor: 'var(--k1-border)' }}
+        >
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            <span className="font-bold text-[#64748B] uppercase text-[10px] shrink-0 mr-1">
+            <span
+              className="font-bold uppercase text-[10px] shrink-0 mr-1"
+              style={{ color: 'var(--k1-text-muted)' }}
+            >
               Zone:
             </span>
-            {zones.map((z) => (
-              <button
-                key={z}
-                type="button"
-                onClick={() => setSelectedZone(z)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
-                  selectedZone === z
-                    ? 'bg-[#06D6C8] text-[#070D19]'
-                    : 'bg-[#131F35] text-[#94A3B8] hover:text-white border border-slate-800'
-                }`}
-              >
-                {z}
-              </button>
-            ))}
+            {zones.map((z) => {
+              const active = selectedZone === z;
+              return (
+                <button
+                  key={z}
+                  type="button"
+                  onClick={() => setSelectedZone(z)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap border transition-all"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--k1-primary)',
+                          borderColor: 'var(--k1-primary)',
+                          color: '#FFFFFF',
+                        }
+                      : {
+                          backgroundColor: 'var(--k1-bg-elevated)',
+                          borderColor: 'var(--k1-border)',
+                          color: 'var(--k1-text-secondary)',
+                        }
+                  }
+                >
+                  {z}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="font-bold text-[#64748B] uppercase text-[10px]">Mode:</span>
+            <span className="font-bold uppercase text-[10px]" style={{ color: 'var(--k1-text-muted)' }}>
+              Mode:
+            </span>
             <select
               value={selectedMode}
               onChange={(e) => setSelectedMode(e.target.value)}
-              className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-700 bg-[#131F35] text-[#F1F5F9] focus:outline-none"
+              className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border focus:outline-none"
+              style={{
+                backgroundColor: 'var(--k1-bg-elevated)',
+                borderColor: 'var(--k1-border)',
+                color: 'var(--k1-text-primary)',
+              }}
             >
               {modes.map((m) => (
                 <option key={m} value={m} className="capitalize">
@@ -201,16 +264,26 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-6 space-y-3">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#94A3B8] px-1">
+          <div
+            className="flex items-center justify-between text-xs font-semibold px-1"
+            style={{ color: 'var(--k1-text-secondary)' }}
+          >
             <span>{filteredLocations.length} verified Kolkata transit hubs</span>
             <span>Select to inspect on map</span>
           </div>
 
           <div className="space-y-3 max-h-[720px] overflow-y-auto pr-1">
             {filteredLocations.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-[#0D1627] border border-slate-800 text-xs text-[#94A3B8] text-center space-y-2">
-                <div className="font-bold text-[#F1F5F9]">
-                  No verified hubs match "{searchQuery}"
+              <div
+                className="p-6 rounded-2xl border text-xs text-center space-y-2"
+                style={{
+                  backgroundColor: 'var(--k1-bg-surface)',
+                  borderColor: 'var(--k1-border)',
+                  color: 'var(--k1-text-secondary)',
+                }}
+              >
+                <div className="font-bold" style={{ color: 'var(--k1-text-primary)' }}>
+                  No verified hubs match &ldquo;{searchQuery}&rdquo;
                 </div>
                 <p>
                   Click <b>Search Kolkata OSM</b> above to locate any Kolkata street, neighbourhood, or landmark.
@@ -223,25 +296,38 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
                   <div
                     key={loc.id}
                     onClick={() => setActiveLocation(loc)}
-                    className={`p-4 rounded-2xl border transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#131F35] border-[#06D6C8] shadow-md ring-1 ring-[#06D6C8]/30'
-                        : 'bg-[#0D1627] hover:bg-[#131F35]/70 border-slate-800'
-                    }`}
+                    className="p-4 rounded-2xl border transition-all cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--k1-bg-surface)',
+                      borderColor: isSelected ? 'var(--k1-border-strong)' : 'var(--k1-border)',
+                      boxShadow: isSelected ? 'var(--k1-shadow-card)' : undefined,
+                    }}
                   >
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#06D6C8] block">
+                        <span
+                          className="text-[10px] font-bold uppercase tracking-wider block"
+                          style={{ color: 'var(--k1-primary)' }}
+                        >
                           {loc.zone} • {loc.category.replace('_', ' ')}
                         </span>
-                        <h4 className="text-sm font-bold text-[#F1F5F9] mt-0.5">{loc.name}</h4>
+                        <h4 className="text-sm font-bold mt-0.5" style={{ color: 'var(--k1-text-primary)' }}>
+                          {loc.name}
+                        </h4>
                       </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#070D19] border border-slate-700 text-[#94A3B8] shrink-0">
+                      <span
+                        className="text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0"
+                        style={{
+                          backgroundColor: 'var(--k1-bg-elevated)',
+                          borderColor: 'var(--k1-border)',
+                          color: 'var(--k1-text-secondary)',
+                        }}
+                      >
                         {loc.data_status}
                       </span>
                     </div>
 
-                    <p className="text-xs text-[#94A3B8] line-clamp-2 leading-relaxed mb-3">
+                    <p className="text-xs line-clamp-2 leading-relaxed mb-3" style={{ color: 'var(--k1-text-secondary)' }}>
                       {loc.description}
                     </p>
 
@@ -249,7 +335,12 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
                       {loc.available_modes.map((m, mi) => (
                         <span
                           key={mi}
-                          className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#070D19] border border-slate-800 text-[#F1F5F9] capitalize"
+                          className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md border capitalize"
+                          style={{
+                            backgroundColor: 'var(--k1-bg-elevated)',
+                            borderColor: 'var(--k1-border)',
+                            color: 'var(--k1-text-primary)',
+                          }}
                         >
                           <ModeIcon mode={m} className="w-3.5 h-3.5" />
                           <span>{m}</span>
@@ -257,8 +348,11 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
                       ))}
                     </div>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-slate-800 text-xs">
-                      <span className="text-[11px] text-[#64748B] flex items-center gap-1">
+                    <div
+                      className="flex items-center justify-between pt-3 border-t text-xs"
+                      style={{ borderColor: 'var(--k1-border)' }}
+                    >
+                      <span className="text-[11px] flex items-center gap-1" style={{ color: 'var(--k1-text-muted)' }}>
                         <Accessibility className="w-3.5 h-3.5" />
                         {loc.accessibility.wheelchair_accessible ? 'Wheelchair Accessible' : 'Standard'}
                       </span>
@@ -269,7 +363,8 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
                           e.stopPropagation();
                           onSelectRoute(hubToPlacePoint(loc), defaultSectorV());
                         }}
-                        className="text-[11px] font-bold text-[#06D6C8] hover:underline"
+                        className="text-[11px] font-bold hover:underline"
+                        style={{ color: 'var(--k1-primary)' }}
                       >
                         Plan From Here →
                       </button>
@@ -290,13 +385,20 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
           />
 
           {activeLocation && (
-            <div className="p-5 rounded-2xl bg-[#0D1627] border border-slate-800 shadow-md space-y-3">
+            <div
+              className="p-5 rounded-2xl border space-y-3"
+              style={{
+                backgroundColor: 'var(--k1-bg-surface)',
+                borderColor: 'var(--k1-border)',
+                boxShadow: 'var(--k1-shadow-card)',
+              }}
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <h4 className="text-base font-bold text-[#F1F5F9] truncate">
+                  <h4 className="text-base font-bold truncate" style={{ color: 'var(--k1-text-primary)' }}>
                     {activeLocation.name}
                   </h4>
-                  <div className="text-xs text-[#64748B]">
+                  <div className="text-xs" style={{ color: 'var(--k1-text-muted)' }}>
                     {activeLocation.coordinates.lat.toFixed(4)},{' '}
                     {activeLocation.coordinates.lng.toFixed(4)}
                   </div>
@@ -320,7 +422,8 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
                       defaultSectorV()
                     )
                   }
-                  className="px-4 py-2 rounded-xl bg-[#06D6C8] hover:bg-[#00B8AC] text-[#070D19] text-xs font-extrabold transition-all flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl text-white text-xs font-extrabold transition-all flex items-center gap-1.5"
+                  style={{ backgroundColor: 'var(--k1-primary)' }}
                 >
                   <span>Route From Here</span>
                   <ArrowRight className="w-3.5 h-3.5" />

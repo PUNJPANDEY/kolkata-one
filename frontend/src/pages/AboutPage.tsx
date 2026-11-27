@@ -6,12 +6,12 @@ export const AboutPage: React.FC = () => {
     {
       role: 'Frontend & Experience Design',
       name: 'Team AKYA Frontend Lead',
-      focus: 'Midnight design tokens, Leaflet mapping, Floating Navigation HUD, and responsive ergonomics.',
+      focus: 'Cream & Midnight paper design system, living Kolkata illustrations, Leaflet mapping, and Floating Navigation HUD.',
     },
     {
       role: 'Backend, Fares & Feasibility Engine',
       name: 'Team AKYA Backend Lead',
-      focus: 'FastAPI, Dijkstra transit solver, official Kolkata Metro slabs, and "Can’t go" mode feasibility.',
+      focus: 'FastAPI, Dijkstra transit solver, official Kolkata Metro slabs, and “Can’t go” mode feasibility.',
     },
     {
       role: 'Intelligence & Mobility Analytics',
@@ -22,28 +22,49 @@ export const AboutPage: React.FC = () => {
 
   return (
     <div className="space-y-8 pb-16 k1-animate-page">
-      <div className="bg-[#0D1627] text-[#F1F5F9] rounded-3xl p-8 sm:p-12 shadow-xl border border-slate-800 space-y-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#06D6C8]/15 text-[#06D6C8] text-xs font-bold border border-[#06D6C8]/30">
+      <div
+        className="rounded-3xl p-8 sm:p-12 border space-y-4"
+        style={{
+          backgroundColor: 'var(--k1-bg-surface)',
+          borderColor: 'var(--k1-border)',
+          boxShadow: 'var(--k1-shadow-card)',
+        }}
+      >
+        <div
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border"
+          style={{
+            backgroundColor: 'var(--k1-primary-soft)',
+            borderColor: 'var(--k1-border-strong)',
+            color: 'var(--k1-primary)',
+          }}
+        >
           <Sparkles className="w-4 h-4" />
           <span>TEAM AKYA • KOLKATA ONE</span>
         </div>
 
-        <h1 className="text-3xl sm:text-4xl font-black text-white">
+        <h1 className="text-3xl sm:text-4xl font-black" style={{ color: 'var(--k1-text-primary)' }}>
           ONE CITY. CONNECTED MOVEMENT.
         </h1>
 
-        <p className="text-xs sm:text-sm text-[#94A3B8] max-w-2xl leading-relaxed">
-          KOLKATA ONE is an urban mobility intelligence platform engineered exclusively for Kolkata & Howrah — unifying Metro, Hooghly ferries, suburban rail, trams, buses, autos, and metered taxis with transparent fares and honest route feasibility checks.
+        <p className="text-xs sm:text-sm max-w-2xl leading-relaxed" style={{ color: 'var(--k1-text-secondary)' }}>
+          KOLKATA ONE is an urban mobility intelligence platform engineered exclusively for Kolkata &amp; Howrah — unifying Metro, Hooghly ferries, suburban rail, trams, buses, autos, and metered taxis with transparent fares and honest route feasibility checks.
         </p>
       </div>
 
       {/* JIS Matrix */}
-      <div className="bg-[#0D1627] rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-4">
+      <div
+        className="rounded-3xl p-6 sm:p-8 border space-y-4"
+        style={{
+          backgroundColor: 'var(--k1-bg-surface)',
+          borderColor: 'var(--k1-border)',
+          boxShadow: 'var(--k1-shadow-card)',
+        }}
+      >
         <div>
-          <div className="text-xs font-bold text-[#06D6C8] uppercase tracking-wider">
+          <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--k1-primary)' }}>
             Mathematical Foundation
           </div>
-          <h3 className="text-lg font-bold text-[#F1F5F9] mt-1">
+          <h3 className="text-lg font-bold mt-1" style={{ color: 'var(--k1-text-primary)' }}>
             Journey Intelligence Score (JIS) Weighting
           </h3>
         </div>
@@ -51,7 +72,10 @@ export const AboutPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-800 text-[#64748B] uppercase text-[10px] tracking-wider">
+              <tr
+                className="border-b uppercase text-[10px] tracking-wider"
+                style={{ borderColor: 'var(--k1-border)', color: 'var(--k1-text-muted)' }}
+              >
                 <th className="py-2.5 px-3">Preference</th>
                 <th className="py-2.5 px-3">Time</th>
                 <th className="py-2.5 px-3">Cost</th>
@@ -60,45 +84,45 @@ export const AboutPage: React.FC = () => {
                 <th className="py-2.5 px-3">Goal</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70 font-medium text-[#94A3B8]">
+            <tbody className="divide-y font-medium" style={{ borderColor: 'var(--k1-border)', color: 'var(--k1-text-secondary)' }}>
               <tr>
-                <td className="py-2.5 px-3 font-bold text-[#F1F5F9]">Fastest</td>
-                <td className="py-2.5 px-3 text-[#06D6C8] font-bold">50%</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-text-primary)' }}>Fastest</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-blue)' }}>50%</td>
                 <td className="py-2.5 px-3">15%</td>
                 <td className="py-2.5 px-3">15%</td>
                 <td className="py-2.5 px-3">20%</td>
                 <td className="py-2.5 px-3">Minimize commute latency</td>
               </tr>
               <tr>
-                <td className="py-2.5 px-3 font-bold text-[#F1F5F9]">Cheapest</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-text-primary)' }}>Cheapest</td>
                 <td className="py-2.5 px-3">15%</td>
-                <td className="py-2.5 px-3 text-[#F59E0B] font-bold">50%</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-amber)' }}>50%</td>
                 <td className="py-2.5 px-3">15%</td>
                 <td className="py-2.5 px-3">20%</td>
                 <td className="py-2.5 px-3">Minimize transit fares</td>
               </tr>
               <tr>
-                <td className="py-2.5 px-3 font-bold text-[#F1F5F9]">Least Walking</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-text-primary)' }}>Least Walking</td>
                 <td className="py-2.5 px-3">15%</td>
                 <td className="py-2.5 px-3">15%</td>
-                <td className="py-2.5 px-3 text-violet-300 font-bold">50%</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-emerald)' }}>50%</td>
                 <td className="py-2.5 px-3">20%</td>
                 <td className="py-2.5 px-3">Maximum pedestrian comfort</td>
               </tr>
               <tr>
-                <td className="py-2.5 px-3 font-bold text-[#F1F5F9]">Fewest Transfers</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-text-primary)' }}>Fewest Transfers</td>
                 <td className="py-2.5 px-3">20%</td>
                 <td className="py-2.5 px-3">15%</td>
                 <td className="py-2.5 px-3">15%</td>
-                <td className="py-2.5 px-3 text-[#E14D43] font-bold">50%</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-primary)' }}>50%</td>
                 <td className="py-2.5 px-3">Direct single-vehicle travel</td>
               </tr>
               <tr>
-                <td className="py-2.5 px-3 font-bold text-[#F1F5F9]">Best Overall</td>
-                <td className="py-2.5 px-3 font-bold text-white">30%</td>
-                <td className="py-2.5 px-3 font-bold text-white">25%</td>
-                <td className="py-2.5 px-3 font-bold text-white">20%</td>
-                <td className="py-2.5 px-3 font-bold text-white">25%</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-text-primary)' }}>Best Overall</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-text-primary)' }}>30%</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-text-primary)' }}>25%</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-text-primary)' }}>20%</td>
+                <td className="py-2.5 px-3 font-bold" style={{ color: 'var(--k1-text-primary)' }}>25%</td>
                 <td className="py-2.5 px-3">Balanced multi-objective mix</td>
               </tr>
             </tbody>
@@ -107,27 +131,58 @@ export const AboutPage: React.FC = () => {
       </div>
 
       {/* Data Policy */}
-      <div className="bg-[#0D1627] rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-4">
-        <h3 className="text-lg font-bold text-[#F1F5F9] flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 text-[#10B981]" />
-          <span>Fare & Route Honesty Policy</span>
+      <div
+        className="rounded-3xl p-6 sm:p-8 border space-y-4"
+        style={{
+          backgroundColor: 'var(--k1-bg-surface)',
+          borderColor: 'var(--k1-border)',
+          boxShadow: 'var(--k1-shadow-card)',
+        }}
+      >
+        <h3 className="text-lg font-bold flex items-center gap-2" style={{ color: 'var(--k1-text-primary)' }}>
+          <CheckCircle2 className="w-5 h-5" style={{ color: 'var(--k1-emerald)' }} />
+          <span>Fare &amp; Route Honesty Policy</span>
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs">
-            <span className="font-bold text-emerald-300 uppercase block mb-1">OFFICIAL TARIFFS</span>
-            <p className="text-[#94A3B8] leading-relaxed">
-              Kolkata Metro distance slabs (₹5–₹30), WBTIDC Hooghly Ferry (₹6), Suburban EMU, and CTC Tram tariffs.
+          <div
+            className="p-4 rounded-xl border text-xs"
+            style={{
+              backgroundColor: 'var(--k1-emerald-soft)',
+              borderColor: 'var(--k1-emerald)',
+            }}
+          >
+            <span className="font-bold uppercase block mb-1" style={{ color: 'var(--k1-emerald)' }}>
+              OFFICIAL TARIFFS
+            </span>
+            <p className="leading-relaxed" style={{ color: 'var(--k1-text-secondary)' }}>
+              Metro Railway Kolkata official slabs (Blue ₹5–₹25; Green/Orange/Purple/Yellow ₹5–₹30), WBTIDC Hooghly Ferry (₹6–₹10), Suburban EMU, and CTC Tram tariffs.
             </p>
           </div>
-          <div className="p-4 rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-xs">
-            <span className="font-bold text-[#F59E0B] uppercase block mb-1">ESTIMATED FARES</span>
-            <p className="text-[#94A3B8] leading-relaxed">
-              WBTC stage bus ranges, shared auto corridors, and metered taxi ranges calculated from OSRM road distance.
+          <div
+            className="p-4 rounded-xl border text-xs"
+            style={{
+              backgroundColor: 'var(--k1-amber-soft)',
+              borderColor: 'var(--k1-amber)',
+            }}
+          >
+            <span className="font-bold uppercase block mb-1" style={{ color: 'var(--k1-amber)' }}>
+              ESTIMATED FARES
+            </span>
+            <p className="leading-relaxed" style={{ color: 'var(--k1-text-secondary)' }}>
+              405 OSM-verified Kolkata/Howrah bus route directions (WB 2018 stage &amp; WBTC AC ranges), shared autos, and metered yellow taxis (Notification 2529-WT: ₹30 + ₹15/km). Verified 2026-11-26.
             </p>
           </div>
-          <div className="p-4 rounded-xl bg-[#E14D43]/10 border border-[#E14D43]/25 text-xs">
-            <span className="font-bold text-rose-300 uppercase block mb-1">UNAVAILABLE / CAN’T GO</span>
-            <p className="text-[#94A3B8] leading-relaxed">
+          <div
+            className="p-4 rounded-xl border text-xs"
+            style={{
+              backgroundColor: 'var(--k1-primary-soft)',
+              borderColor: 'var(--k1-border-strong)',
+            }}
+          >
+            <span className="font-bold uppercase block mb-1" style={{ color: 'var(--k1-primary)' }}>
+              UNAVAILABLE / CAN’T GO
+            </span>
+            <p className="leading-relaxed" style={{ color: 'var(--k1-text-secondary)' }}>
               Infeasible modes and unconnected live municipal GPS/cab surge feeds are explicitly marked unavailable.
             </p>
           </div>
@@ -135,22 +190,46 @@ export const AboutPage: React.FC = () => {
       </div>
 
       {/* Team */}
-      <div className="bg-[#0D1627] rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-4">
+      <div
+        className="rounded-3xl p-6 sm:p-8 border space-y-4"
+        style={{
+          backgroundColor: 'var(--k1-bg-surface)',
+          borderColor: 'var(--k1-border)',
+          boxShadow: 'var(--k1-shadow-card)',
+        }}
+      >
         <div className="flex items-center gap-2">
-          <Users className="w-5 h-5 text-[#06D6C8]" />
-          <h3 className="text-lg font-bold text-[#F1F5F9]">Developed by TEAM AKYA</h3>
+          <Users className="w-5 h-5" style={{ color: 'var(--k1-primary)' }} />
+          <h3 className="text-lg font-bold" style={{ color: 'var(--k1-text-primary)' }}>
+            Developed by TEAM AKYA
+          </h3>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
           {teamMembers.map((m, i) => (
-            <div key={i} className="p-4 rounded-2xl bg-[#131F35] border border-slate-800 space-y-2">
-              <div className="text-[10px] font-bold text-[#06D6C8] uppercase tracking-wider">
+            <div
+              key={i}
+              className="p-4 rounded-2xl border space-y-2"
+              style={{
+                backgroundColor: 'var(--k1-bg-elevated)',
+                borderColor: 'var(--k1-border)',
+              }}
+            >
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--k1-primary)' }}>
                 {m.role}
               </div>
-              <h4 className="text-sm font-bold text-[#F1F5F9]">{m.name}</h4>
-              <p className="text-xs text-[#94A3B8] leading-relaxed">{m.focus}</p>
+              <h4 className="text-sm font-bold" style={{ color: 'var(--k1-text-primary)' }}>
+                {m.name}
+              </h4>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--k1-text-secondary)' }}>
+                {m.focus}
+              </p>
             </div>
           ))}
         </div>
+
+        <p className="text-[11px] pt-2 border-t" style={{ borderColor: 'var(--k1-border)', color: 'var(--k1-text-muted)' }}>
+          Map tiles &copy; OpenStreetMap contributors. Architectural landmark photography sourced from Wikimedia Commons (Victoria Memorial Hall &amp; Howrah Bridge).
+        </p>
       </div>
     </div>
   );

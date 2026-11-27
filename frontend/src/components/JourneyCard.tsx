@@ -1,16 +1,8 @@
 import React from 'react';
-import {
-  Clock,
-  IndianRupee,
-  Footprints,
-  Shuffle,
-  ChevronRight,
-  Check,
-  Navigation,
-} from 'lucide-react';
+import { Star, ArrowRight, Navigation, Clock } from 'lucide-react';
 import { JourneyOption } from '../types';
 import { ModeIcon } from './ModeIcon';
-import { formatDistance } from '../services/routeProgress';
+import { formatJourneyFareDisplay, getFareStatusMeta } from '../services/fareUtils';
 
 interface JourneyCardProps {
   journey: JourneyOption;
@@ -28,161 +20,178 @@ export const JourneyCard: React.FC<JourneyCardProps> = ({
   onStartNavigation,
 }) => {
   const fd = journey.fare_details;
-  const fareLabel =
-    fd?.fare_min_inr && fd?.fare_max_inr && journey.primary_modes.includes('taxi')
-      ? `₹${Math.round(fd.fare_min_inr)}–₹${Math.round(fd.fare_max_inr)}`
-      : `₹${journey.total_fare_inr}`;
+  const fareLabel = formatJourneyFareDisplay(journey);
+  const fareStatus = getFareStatusMeta(fd?.fare_type);
+  const fareSource = fd?.pricing_source || 'Kolkata One Tariff Reference';
+  const lastUpdated = fd?.last_updated;
 
-  const fareTypeLabel =
-    fd?.fare_type === 'official'
-      ? 'Official'
-      : fd?.fare_type === 'calculated'
-        ? 'Calculated'
-        : 'Estimated';
+  const primaryMode = journey.primary_modes[0] || 'bus';
 
   return (
     <div
       onClick={onSelect}
-      className={`group relative rounded-2xl p-4 sm:p-5 transition-all duration-200 cursor-pointer border k1-animate-card ${
-        isSelected
-          ? 'bg-[#131F35] border-[#06D6C8] shadow-lg shadow-[#06D6C8]/10 ring-1 ring-[#06D6C8]/40'
-          : 'bg-[#0D1627] hover:bg-[#131F35]/90 border-slate-800 hover:border-slate-700'
-      }`}
+      className="group relative rounded-2xl p-4 transition-all duration-200 cursor-pointer border k1-animate-card flex flex-col justify-between"
+      style={{
+        backgroundColor: 'var(--k1-bg-surface)',
+        borderColor: isSelected
+          ? 'var(--k1-primary)'
+          : journey.is_recommended
+            ? 'var(--k1-border-strong)'
+            : 'var(--k1-border)',
+        boxShadow: isSelected ? 'var(--k1-shadow-pill)' : 'var(--k1-shadow-card)',
+      }}
     >
-      {/* Top Bar */}
-      <div className="flex items-start justify-between gap-3 mb-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {journey.is_recommended ? (
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#06D6C8]/15 text-[#06D6C8] border border-[#06D6C8]/30 flex items-center gap-1">
-              <Check className="w-3 h-3 stroke-[3]" />
-              #1 Recommended
-            </span>
-          ) : (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800 text-[#94A3B8]">
-              Option #{journey.rank}
-            </span>
-          )}
-
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-800/80 text-[#94A3B8] border border-slate-700 truncate max-w-[175px]">
-            {journey.corridor_type}
-          </span>
-        </div>
-
-        {/* JIS Score */}
-        <div className="text-right shrink-0">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-            JIS Score
-          </div>
-          <div className="text-lg font-black text-[#F1F5F9] flex items-baseline justify-end gap-0.5 tabular-nums">
-            <span>{journey.jis_score}</span>
-            <span className="text-[10px] font-medium text-[#64748B]">/100</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Title & Summary */}
-      <h4 className="text-sm sm:text-base font-bold text-[#F1F5F9] group-hover:text-[#06D6C8] transition-colors">
-        {journey.title}
-      </h4>
-      <p className="text-xs text-[#94A3B8] mt-1 line-clamp-2 leading-relaxed">
-        {journey.summary}
-      </p>
-
-      {/* Modes & Distance */}
-      <div className="flex items-center justify-between gap-2 my-3 flex-wrap">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {journey.primary_modes.map((mode, i) => (
-            <span
-              key={i}
-              className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#070D19] border border-slate-700/80 text-[#F1F5F9] capitalize"
-            >
-              <ModeIcon mode={mode} className="w-3.5 h-3.5" />
-              <span>{mode}</span>
-            </span>
-          ))}
-        </div>
-
-        {journey.total_distance_meters ? (
-          <span className="text-[11px] font-bold text-[#94A3B8] tabular-nums">
-            {formatDistance(journey.total_distance_meters)} total
-          </span>
-        ) : null}
-      </div>
-
-      {/* Metrics Grid */}
-      <div className="grid grid-cols-4 gap-2 pt-3 border-t border-slate-800/80 text-center">
-        <div className="bg-[#070D19]/70 p-2 rounded-xl border border-slate-800/60">
-          <div className="flex items-center justify-center gap-1 text-[#64748B] text-[10px] font-semibold uppercase">
-            <Clock className="w-3 h-3" /> Time
-          </div>
-          <div className="font-bold text-xs sm:text-sm text-[#F1F5F9] mt-0.5 tabular-nums">
-            {journey.total_duration_minutes}m
-          </div>
-        </div>
-
-        <div className="bg-[#070D19]/70 p-2 rounded-xl border border-[#F59E0B]/20">
-          <div className="flex items-center justify-center gap-1 text-[#F59E0B] text-[10px] font-semibold uppercase">
-            <IndianRupee className="w-3 h-3" /> {fareTypeLabel}
-          </div>
-          <div className="font-extrabold text-xs sm:text-sm text-[#F59E0B] mt-0.5 tabular-nums">
-            {fareLabel}
-          </div>
-        </div>
-
-        <div className="bg-[#070D19]/70 p-2 rounded-xl border border-slate-800/60">
-          <div className="flex items-center justify-center gap-1 text-[#64748B] text-[10px] font-semibold uppercase">
-            <Footprints className="w-3 h-3" /> Walk
-          </div>
-          <div className="font-bold text-xs sm:text-sm text-[#F1F5F9] mt-0.5 tabular-nums">
-            {formatDistance(journey.total_walking_meters)}
-          </div>
-        </div>
-
-        <div className="bg-[#070D19]/70 p-2 rounded-xl border border-slate-800/60">
-          <div className="flex items-center justify-center gap-1 text-[#64748B] text-[10px] font-semibold uppercase">
-            <Shuffle className="w-3 h-3" /> Shifts
-          </div>
-          <div className="font-bold text-xs sm:text-sm text-[#F1F5F9] mt-0.5 tabular-nums">
-            {journey.total_transfers}
-          </div>
-        </div>
-      </div>
-
-      {/* Pricing Source Hint */}
-      {fd?.pricing_source && (
-        <div className="mt-2.5 text-[10px] text-[#64748B] truncate">
-          Source: {fd.pricing_source}
+      {/* Best Option Vermilion Badge matching Reference Image */}
+      {journey.is_recommended && (
+        <div
+          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold text-white self-start mb-2.5"
+          style={{ backgroundColor: 'var(--k1-primary)' }}
+        >
+          <Star className="w-2.5 h-2.5 fill-current" />
+          <span>Best Option</span>
         </div>
       )}
 
-      {/* Action Footer */}
-      <div className="mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onViewDetails();
+      {/* Top Section: Mode Icon + Mode Name & Duration + Transfers */}
+      <div className="flex items-start gap-3">
+        <div
+          className="w-11 h-11 rounded-xl border flex items-center justify-center shrink-0"
+          style={{
+            backgroundColor: 'var(--k1-bg-elevated)',
+            borderColor: 'var(--k1-border)',
           }}
-          className="flex items-center gap-1 text-xs font-semibold text-[#94A3B8] hover:text-[#06D6C8] transition-colors py-1"
         >
-          <span>Full Itinerary</span>
-          <ChevronRight className="w-3.5 h-3.5" />
-        </button>
+          <ModeIcon mode={primaryMode} className="w-6 h-6" />
+        </div>
 
-        {onStartNavigation && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect();
-              onStartNavigation();
-            }}
-            className="px-3.5 py-1.5 rounded-xl bg-[#06D6C8] hover:bg-[#00B8AC] text-[#070D19] text-xs font-extrabold flex items-center gap-1.5 transition-all active:scale-[0.98] shadow-sm shadow-[#06D6C8]/20"
+        <div className="min-w-0 flex-1">
+          <h4
+            className="text-sm font-extrabold leading-snug line-clamp-2"
+            style={{ color: 'var(--k1-text-primary)' }}
           >
-            <Navigation className="w-3.5 h-3.5" />
-            <span>Start Navigation</span>
-          </button>
-        )}
+            {journey.title}
+          </h4>
+
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold mt-1" style={{ color: 'var(--k1-text-secondary)' }}>
+            <span className="flex items-center gap-1">
+              <Clock className="w-3 h-3" /> ≈ {journey.total_duration_minutes} min
+            </span>
+            <span>•</span>
+            <span>
+              {journey.total_transfers === 0
+                ? 'No transfer'
+                : `${journey.total_transfers} transfer${journey.total_transfers > 1 ? 's' : ''}`}
+            </span>
+            {journey.total_walking_meters > 0 && (
+              <>
+                <span>•</span>
+                <span>{journey.total_walking_meters}m walk</span>
+              </>
+            )}
+          </div>
+
+          {(() => {
+            const coreLegs = journey.legs.filter((l) => l.mode !== 'walking');
+            const lead = coreLegs[0];
+            if (!lead) return null;
+            const hint =
+              lead.mode === 'metro'
+                ? `${lead.from_stop.replace(' Metro Station', '')} → ${
+                    lead.to_stop.replace(' Metro Station', '')
+                  }${lead.stop_count ? ` (${lead.stop_count} stops)` : ''}${
+                    lead.direction ? ` • ${lead.direction}` : ''
+                  }`
+                : lead.mode === 'bus' && lead.route_number
+                ? `Route ${lead.route_number} (${lead.direction || 'Verified Bus'})${
+                    lead.stop_count ? ` • ${lead.stop_count} stops` : ''
+                  }`
+                : journey.summary;
+            return (
+              <p
+                className="text-[11px] mt-1 line-clamp-1 font-medium"
+                style={{ color: 'var(--k1-primary)' }}
+                title={hint}
+              >
+                {hint}
+              </p>
+            );
+          })()}
+        </div>
+      </div>
+
+      {/* Bottom Row: Large Fare, Explicit Status, Source, Updated Time & CTAs */}
+      <div
+        className="mt-4 pt-3 border-t space-y-2"
+        style={{ borderColor: 'var(--k1-border)' }}
+      >
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <div className="text-lg sm:text-xl font-black leading-none tabular-nums" style={{ color: 'var(--k1-text-primary)' }}>
+              {fareLabel}
+            </div>
+            <span
+              className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1.5"
+              style={{
+                backgroundColor: fareStatus.bgColor,
+                color: fareStatus.textColor,
+              }}
+            >
+              {fareStatus.label}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onStartNavigation && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelect();
+                  onStartNavigation();
+                }}
+                className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-transform active:scale-95"
+                style={{
+                  backgroundColor: 'var(--k1-primary)',
+                  color: '#FFFFFF',
+                }}
+              >
+                <Navigation className="w-3 h-3" />
+                <span>Navigate</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onViewDetails();
+              }}
+              aria-label="Inspect route details"
+              className="w-8 h-8 rounded-full border flex items-center justify-center transition-colors"
+              style={{
+                backgroundColor: 'var(--k1-bg-elevated)',
+                borderColor: 'var(--k1-border)',
+                color: 'var(--k1-primary)',
+              }}
+            >
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          className="text-[10px] leading-snug pt-1.5 border-t space-y-0.5"
+          style={{ borderColor: 'var(--k1-border)', color: 'var(--k1-text-muted)' }}
+        >
+          <div className="truncate" title={fareSource}>
+            <span className="font-semibold">Source:</span> {fareSource}
+          </div>
+          {lastUpdated && (
+            <div className="truncate">
+              <span className="font-semibold">Updated:</span> {lastUpdated}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

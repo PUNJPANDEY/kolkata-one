@@ -2,19 +2,22 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Navigation,
   X,
-  Play,
-  Pause,
   LocateFixed,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   RotateCcw,
   CheckCircle2,
   AlertTriangle,
-  ArrowUpRight,
+  MapPin,
+  Landmark,
+  Repeat,
 } from 'lucide-react';
-import { Coordinates, JourneyOption } from '../types';
+import { Coordinates, JourneyOption, LocationItem } from '../types';
 import {
   buildProgressSnapshot,
+  extractRouteRelevantLandmarks,
   flattenJourneyNavigation,
   formatDistance,
   interpolatePositionAtDistance,
@@ -22,46 +25,79 @@ import {
   projectPositionOnRoute,
 } from '../services/routeProgress';
 import { ModeIcon } from './ModeIcon';
+import { useKolkataTheme } from '../context/themeCore';
 
 interface FloatingNavigationHUDProps {
   journey: JourneyOption;
   destinationName: string;
+  allLocations?: LocationItem[];
   onStopNavigation: () => void;
   onActivePositionChange?: (coords: Coordinates | null) => void;
 }
 
+function getFriendlyTransportLabel(mode: string): string {
+  switch (mode.toLowerCase()) {
+    case 'metro':
+      return 'Metro Train';
+    case 'bus':
+      return 'City Bus';
+    case 'taxi':
+      return 'Yellow Taxi / Cab';
+    case 'auto':
+      return 'Shared Auto / Toto';
+    case 'ferry':
+      return 'River Ferry';
+    case 'train':
+      return 'Local Train';
+    case 'tram':
+      return 'Heritage Tram';
+    case 'walking':
+      return 'Walk';
+    default:
+      return mode;
+  }
+}
+
+/**
+ * Compact Kolkata Journey Companion HUD:
+ * Defaults honestly to manual step-by-step following of planned route segments
+ * (never fabricating fake auto-progress or simulated live GPS). Updates dynamically
+ * when the user advances steps or explicitly enables Live GPS with permission.
+ */
 export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
   journey,
   destinationName,
+  allLocations = [],
   onStopNavigation,
   onActivePositionChange,
 }) => {
+  const { simpleMode } = useKolkataTheme();
   const nav = useMemo(() => flattenJourneyNavigation(journey), [journey]);
+  const routeLandmarks = useMemo(
+    () => extractRouteRelevantLandmarks(nav, allLocations),
+    [nav, allLocations]
+  );
 
-  const [trackingMode, setTrackingMode] = useState<'gps' | 'preview'>('preview');
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [simTraveledM, setSimTraveledM] = useState<number>(0);
+  // Ordered discrete planned checkpoints (legs + spaced intermediate stops/turns) so Next Step advances smoothly
+  const stepStops = useMemo(() => {
+    const minSpacing = Math.max(300, nav.totalDistanceM / 10);
+    const chosen: number[] = [0];
+    nav.checkpoints.forEach((cp) => {
+      const d = Math.round(cp.cumulativeDistanceM);
+      if (d - chosen[chosen.length - 1] >= minSpacing && nav.totalDistanceM - d >= 180) {
+        chosen.push(d);
+      }
+    });
+    const endD = Math.round(nav.totalDistanceM);
+    if (endD > chosen[chosen.length - 1]) chosen.push(endD);
+    return chosen;
+  }, [nav]);
+
+  const [trackingMode, setTrackingMode] = useState<'manual' | 'gps'>('manual');
+  const [manualTraveledM, setManualTraveledM] = useState<number>(0);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [gpsSnapshot, setGpsSnapshot] = useState<NavigationProgressSnapshot | null>(null);
   const [collapsed, setCollapsed] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (trackingMode !== 'preview' || !isPlaying) return;
-
-    const interval = setInterval(() => {
-      setSimTraveledM((prev) => {
-        const step = Math.max(25, nav.totalDistanceM * 0.022);
-        const next = prev + step;
-        if (next >= nav.totalDistanceM) {
-          setIsPlaying(false);
-          return nav.totalDistanceM;
-        }
-        return next;
-      });
-    }, 800);
-
-    return () => clearInterval(interval);
-  }, [trackingMode, isPlaying, nav.totalDistanceM]);
 
   useEffect(() => {
     if (trackingMode !== 'gps') return;
@@ -73,30 +109,32 @@ export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
         const snap = projectPositionOnRoute(
           { lat: pos.coords.latitude, lng: pos.coords.longitude },
           nav,
-          journey
+          journey,
+          routeLandmarks
         );
         setGpsSnapshot(snap);
       },
       (err) => {
         setGpsError(
           err.code === err.PERMISSION_DENIED
-            ? 'GPS permission denied — switch to Preview to follow route.'
-            : 'GPS signal unavailable — switch to Preview.'
+            ? 'GPS permission denied — following planned steps manually.'
+            : 'GPS signal unavailable — showing planned route details.'
         );
+        setTrackingMode('manual');
       },
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
     );
 
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [trackingMode, nav, journey]);
+  }, [trackingMode, nav, journey, routeLandmarks]);
 
   const snapshot: NavigationProgressSnapshot = useMemo(() => {
     if (trackingMode === 'gps' && gpsSnapshot) {
       return gpsSnapshot;
     }
-    const pos = interpolatePositionAtDistance(nav, simTraveledM);
-    return buildProgressSnapshot(nav, journey, simTraveledM, pos, 0);
-  }, [trackingMode, gpsSnapshot, nav, journey, simTraveledM]);
+    const pos = interpolatePositionAtDistance(nav, manualTraveledM);
+    return buildProgressSnapshot(nav, journey, manualTraveledM, pos, 0, routeLandmarks);
+  }, [trackingMode, gpsSnapshot, nav, journey, manualTraveledM, routeLandmarks]);
 
   useEffect(() => {
     onActivePositionChange?.(snapshot.snappedPosition);
@@ -104,39 +142,74 @@ export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
   }, [snapshot.snappedPosition, onActivePositionChange]);
 
   const isOffCorridor = trackingMode === 'gps' && snapshot.offRouteDistanceM > 2000;
+  const activeStepIndex = useMemo(() => {
+    let idx = 0;
+    for (let i = 0; i < stepStops.length; i++) {
+      if (manualTraveledM >= stepStops[i] - 20) idx = i;
+    }
+    return idx;
+  }, [manualTraveledM, stepStops]);
+
+  const canStepPrev = trackingMode === 'manual' && activeStepIndex > 0;
+  const canStepNext = trackingMode === 'manual' && activeStepIndex < stepStops.length - 1;
+
+  const transportLabel = simpleMode
+    ? getFriendlyTransportLabel(snapshot.currentMode)
+    : `${snapshot.currentMode.toUpperCase()} • ${snapshot.currentLineName}`;
 
   return (
     <div
       role="region"
-      aria-label="Active Navigation HUD"
-      className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[440px] z-[900] rounded-2xl bg-[#070D19]/95 backdrop-blur-xl text-[#F1F5F9] shadow-2xl border border-[#06D6C8]/45 overflow-hidden transition-all k1-animate-modal"
+      aria-label="Kolkata Journey Companion HUD"
+      data-testid="journey-companion-hud"
+      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[440px] z-[900] rounded-2xl backdrop-blur-xl border overflow-hidden transition-all k1-animate-modal"
+      style={{
+        backgroundColor: 'var(--k1-bg-glass)',
+        borderColor: 'var(--k1-border-strong)',
+        color: 'var(--k1-text-primary)',
+        boxShadow: 'var(--k1-shadow-pill)',
+      }}
     >
-      {/* Progress Bar */}
-      <div className="h-1.5 w-full bg-slate-800">
+      {/* Route Progress Bar */}
+      <div className="h-1.5 w-full" style={{ backgroundColor: 'var(--k1-bg-muted)' }}>
         <div
-          className="h-full bg-gradient-to-r from-[#06D6C8] to-[#F59E0B] transition-all duration-500"
-          style={{ width: `${snapshot.progressPercent.toFixed(1)}%` }}
+          className="h-full transition-all duration-400"
+          style={{
+            width: `${snapshot.progressPercent.toFixed(1)}%`,
+            backgroundColor: snapshot.hasArrived ? 'var(--k1-emerald)' : 'var(--k1-primary)',
+          }}
         />
       </div>
 
       {/* Header Row */}
-      <div className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-slate-800">
+      <div
+        className="px-4 py-2.5 flex items-center justify-between gap-2 border-b"
+        style={{ borderColor: 'var(--k1-border)' }}
+      >
         <div className="flex items-center gap-2 min-w-0">
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
-              snapshot.hasArrived
-                ? 'bg-emerald-400'
-                : trackingMode === 'gps'
-                  ? 'bg-emerald-400 animate-ping'
-                  : 'bg-[#F59E0B] animate-pulse'
+              snapshot.hasArrived ? '' : trackingMode === 'gps' ? 'animate-ping' : ''
             }`}
+            style={{
+              backgroundColor: snapshot.hasArrived
+                ? 'var(--k1-emerald)'
+                : trackingMode === 'gps'
+                  ? 'var(--k1-emerald)'
+                  : 'var(--k1-primary)',
+            }}
           />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#06D6C8] truncate">
+          <span
+            className="text-[11px] font-extrabold uppercase tracking-wider truncate"
+            style={{ color: 'var(--k1-primary)' }}
+          >
             {snapshot.hasArrived
-              ? 'Arrived'
+              ? 'Destination Reached'
               : trackingMode === 'gps'
-                ? 'Live GPS Navigation'
-                : 'Simulated Route Preview'}
+                ? 'Live GPS Active'
+                : simpleMode
+                  ? 'Journey Companion'
+                  : 'Kolkata Journey Companion'}
           </span>
         </div>
 
@@ -144,169 +217,299 @@ export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            aria-label={collapsed ? 'Expand navigation HUD' : 'Collapse navigation HUD'}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+            aria-label={collapsed ? 'Expand companion' : 'Collapse companion'}
+            className="p-1.5 rounded-lg transition-colors cursor-pointer"
+            style={{ color: 'var(--k1-text-secondary)' }}
           >
             {collapsed ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
           <button
             type="button"
             onClick={onStopNavigation}
-            aria-label="Stop navigation"
+            aria-label="End navigation"
             title="End Navigation"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors"
+            data-testid="hud-close-btn"
+            className="p-1.5 rounded-lg transition-colors cursor-pointer"
+            style={{ color: 'var(--k1-primary)' }}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Body */}
-      <div className="p-4 space-y-3">
+      {/* Compact Core Readout */}
+      <div className="p-3.5 sm:p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0 flex-1">
-            <div className="w-9 h-9 rounded-xl bg-[#131F35] border border-slate-700 flex items-center justify-center shrink-0 mt-0.5">
+            <div
+              className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5"
+              style={{
+                backgroundColor: 'var(--k1-bg-surface)',
+                borderColor: 'var(--k1-border)',
+              }}
+            >
               {snapshot.hasArrived ? (
-                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                <CheckCircle2 className="w-5 h-5" style={{ color: 'var(--k1-emerald)' }} />
               ) : (
                 <ModeIcon mode={snapshot.currentMode} className="w-5 h-5" />
               )}
             </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] truncate">
-                Leg {snapshot.currentLegIndex + 1}/{journey.legs.length} • {snapshot.currentLineName}
+            <div className="min-w-0 flex-1 space-y-1 text-xs">
+              <div className="flex items-baseline gap-1.5 min-w-0">
+                <span className="font-bold shrink-0" style={{ color: 'var(--k1-text-muted)' }}>
+                  Destination:
+                </span>
+                <span className="font-extrabold truncate" style={{ color: 'var(--k1-text-primary)' }}>
+                  {destinationName}
+                </span>
               </div>
-              <div className="text-xs sm:text-sm font-bold text-white leading-snug mt-0.5 line-clamp-2">
-                {snapshot.nextInstruction}
+
+              <div className="flex items-baseline gap-1.5 min-w-0">
+                <span className="font-bold shrink-0" style={{ color: 'var(--k1-text-muted)' }}>
+                  Transport:
+                </span>
+                <span className="font-bold truncate" style={{ color: 'var(--k1-blue)' }}>
+                  {transportLabel}
+                </span>
               </div>
-              <div className="text-[11px] text-[#94A3B8] mt-1 flex items-center gap-1 truncate">
-                <ArrowUpRight className="w-3.5 h-3.5 text-[#06D6C8] shrink-0" />
-                <span className="truncate">To: {destinationName}</span>
+
+              <div className="flex items-baseline gap-1.5 min-w-0">
+                <span className="font-bold shrink-0" style={{ color: 'var(--k1-text-muted)' }}>
+                  {snapshot.hasArrived ? 'Arrived:' : 'Next Stop:'}
+                </span>
+                <span className="font-bold truncate" style={{ color: 'var(--k1-text-primary)' }}>
+                  {snapshot.nextStopLabel}
+                </span>
               </div>
+
+              {snapshot.nearbyLandmarkName && !snapshot.hasArrived && (
+                <div
+                  data-testid="hud-landmark-hint"
+                  className="text-[11px] flex items-center gap-1 truncate"
+                  style={{ color: 'var(--k1-emerald)' }}
+                >
+                  <Landmark className="w-3 h-3 shrink-0" />
+                  <span className="truncate">
+                    {simpleMode
+                      ? `Pass near: ${snapshot.nearbyLandmarkName}`
+                      : `Landmark ahead: ${snapshot.nearbyLandmarkName}`}
+                  </span>
+                </div>
+              )}
+
+              {snapshot.nextInterchange && !snapshot.hasArrived && (
+                <div
+                  data-testid="hud-next-interchange"
+                  className="text-[11px] flex items-center gap-1 font-semibold truncate"
+                  style={{ color: 'var(--k1-amber)' }}
+                >
+                  <Repeat className="w-3 h-3 shrink-0" />
+                  <span className="truncate">
+                    {simpleMode
+                      ? `Next change at ${snapshot.nextInterchange.stopName} → ${getFriendlyTransportLabel(snapshot.nextInterchange.nextMode)}`
+                      : `Interchange: ${snapshot.nextInterchange.stopName} → ${snapshot.nextInterchange.nextMode.toUpperCase()} (${formatDistance(snapshot.nextInterchange.distanceAwayM)})`}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="text-right shrink-0 bg-[#131F35] px-3 py-2 rounded-xl border border-slate-700/80">
+          <div
+            className="text-right shrink-0 px-3 py-2 rounded-xl border"
+            style={{
+              backgroundColor: 'var(--k1-bg-surface)',
+              borderColor: 'var(--k1-border)',
+            }}
+          >
             <div
               data-testid="hud-remaining-distance"
-              className="text-base sm:text-lg font-black text-[#06D6C8] tabular-nums leading-none"
+              className="text-base sm:text-lg font-black tabular-nums leading-none"
+              style={{ color: 'var(--k1-primary)' }}
             >
               {formatDistance(snapshot.remainingDistanceM)}
             </div>
-            <div className="text-[10px] text-[#F59E0B] font-bold mt-1 tabular-nums">
-              {snapshot.hasArrived ? 'Reached' : `${snapshot.remainingMinutes} min left`}
+            <div
+              className="text-[10px] font-bold mt-1 tabular-nums"
+              style={{ color: 'var(--k1-amber)' }}
+            >
+              {snapshot.hasArrived ? 'Reached' : `~${snapshot.remainingMinutes} min left`}
+            </div>
+            <div className="text-[9px] mt-0.5 tabular-nums" style={{ color: 'var(--k1-text-muted)' }}>
+              {Math.round(snapshot.progressPercent)}% {trackingMode === 'gps' ? 'GPS' : 'planned'}
             </div>
           </div>
         </div>
 
+        {/* Honest Location Status / Fallback Alerts */}
         {gpsError && (
-          <div className="text-[11px] text-amber-200 bg-[#F59E0B]/15 border border-[#F59E0B]/30 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
-            <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+          <div
+            className="text-[11px] rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 border"
+            style={{
+              backgroundColor: 'var(--k1-amber-soft)',
+              borderColor: 'var(--k1-amber)',
+              color: 'var(--k1-text-primary)',
+            }}
+          >
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--k1-amber)' }} />
             <span>{gpsError}</span>
           </div>
         )}
         {isOffCorridor && !gpsError && (
-          <div className="text-[11px] text-amber-200 bg-[#F59E0B]/15 border border-[#F59E0B]/30 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
-            <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+          <div
+            className="text-[11px] rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 border"
+            style={{
+              backgroundColor: 'var(--k1-amber-soft)',
+              borderColor: 'var(--k1-amber)',
+              color: 'var(--k1-text-primary)',
+            }}
+          >
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--k1-amber)' }} />
             <span>
-              GPS is {formatDistance(snapshot.offRouteDistanceM)} from corridor. Switch to Preview to step through route.
+              You appear {formatDistance(snapshot.offRouteDistanceM)} from this corridor. Switch to Manual Step to review the route.
             </span>
           </div>
         )}
 
         {!collapsed && (
-          <div className="pt-2 border-t border-slate-800 space-y-2.5">
-            {trackingMode === 'preview' && (
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold text-[#94A3B8] w-9 tabular-nums">
-                  {Math.round(snapshot.progressPercent)}%
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={Math.round(nav.totalDistanceM)}
-                  value={Math.round(simTraveledM)}
-                  aria-label="Route progress scrubber"
-                  onChange={(e) => {
-                    setIsPlaying(false);
-                    setSimTraveledM(Number(e.target.value));
-                  }}
-                  className="flex-1 accent-[#06D6C8] cursor-pointer h-1.5"
-                />
+          <div className="pt-2.5 border-t space-y-2.5" style={{ borderColor: 'var(--k1-border)' }}>
+            {/* Current Guidance Line */}
+            <div
+              className="text-xs px-3 py-2 rounded-xl border leading-snug flex items-start gap-2"
+              style={{
+                backgroundColor: 'var(--k1-bg-surface)',
+                borderColor: 'var(--k1-border)',
+                color: 'var(--k1-text-primary)',
+              }}
+            >
+              <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--k1-primary)' }} />
+              <span>{snapshot.nextInstruction}</span>
+            </div>
+
+            {/* Advanced Mode Interactive Segment Strip */}
+            {!simpleMode && journey.legs.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
+                {journey.legs.map((leg, i) => {
+                  const isActiveLeg = i === snapshot.currentLegIndex;
+                  return (
+                    <button
+                      key={leg.leg_id || i}
+                      type="button"
+                      onClick={() => {
+                        setTrackingMode('manual');
+                        setManualTraveledM(nav.legStartDistancesM[i] ?? 0);
+                      }}
+                      className="px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor: isActiveLeg ? 'var(--k1-primary)' : 'var(--k1-bg-surface)',
+                        borderColor: isActiveLeg ? 'var(--k1-primary)' : 'var(--k1-border)',
+                        color: isActiveLeg ? '#FFFFFF' : 'var(--k1-text-secondary)',
+                      }}
+                    >
+                      <ModeIcon mode={leg.mode} className="w-3 h-3" />
+                      <span>
+                        {i + 1}. {leg.from_stop.split('(')[0].trim()}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2 text-[11px]">
-              <div className="flex items-center gap-1 bg-[#131F35] p-1 rounded-lg border border-slate-700/80">
+            {/* Mode Switcher: Honest Manual Step Follow vs Opt-in Live GPS */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div
+                className="flex items-center gap-1 p-1 rounded-lg border"
+                style={{
+                  backgroundColor: 'var(--k1-bg-surface)',
+                  borderColor: 'var(--k1-border)',
+                }}
+              >
                 <button
                   type="button"
                   onClick={() => {
                     setGpsError(null);
-                    setTrackingMode('preview');
+                    setTrackingMode('manual');
                   }}
-                  className={`px-2 py-1 rounded-md font-bold flex items-center gap-1 transition-colors ${
-                    trackingMode === 'preview'
-                      ? 'bg-[#06D6C8] text-[#070D19]'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
+                  className="px-2 py-1 rounded-md font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: trackingMode === 'manual' ? 'var(--k1-primary)' : 'transparent',
+                    color: trackingMode === 'manual' ? '#FFFFFF' : 'var(--k1-text-secondary)',
+                  }}
                 >
                   <Navigation className="w-3 h-3" />
-                  <span>Preview</span>
+                  <span>{simpleMode ? 'Manual Guide' : 'Step Guide'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-                      setGpsError('Geolocation is unsupported in this browser.');
+                      setGpsError('GPS is not supported by this browser.');
                       return;
                     }
                     setGpsError(null);
                     setTrackingMode('gps');
                   }}
-                  className={`px-2 py-1 rounded-md font-bold flex items-center gap-1 transition-colors ${
-                    trackingMode === 'gps'
-                      ? 'bg-emerald-500 text-[#070D19]'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
+                  className="px-2 py-1 rounded-md font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: trackingMode === 'gps' ? 'var(--k1-emerald)' : 'transparent',
+                    color: trackingMode === 'gps' ? '#FFFFFF' : 'var(--k1-text-secondary)',
+                  }}
                 >
                   <LocateFixed className="w-3 h-3" />
-                  <span>Live GPS</span>
+                  <span>{simpleMode ? 'Use My GPS' : 'Live GPS'}</span>
                 </button>
               </div>
 
-              {trackingMode === 'preview' && (
-                <div className="flex items-center gap-1.5">
+              {trackingMode === 'manual' && (
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (snapshot.hasArrived) setSimTraveledM(0);
-                      setIsPlaying((p) => !p);
+                    disabled={!canStepPrev}
+                    onClick={() => setManualTraveledM(stepStops[Math.max(0, activeStepIndex - 1)])}
+                    aria-label="Previous step"
+                    className="px-2 py-1 rounded-lg border font-bold flex items-center gap-0.5 disabled:opacity-40 cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--k1-bg-surface)',
+                      borderColor: 'var(--k1-border)',
+                      color: 'var(--k1-text-primary)',
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-[#131F35] hover:bg-slate-700 border border-slate-700 text-white font-semibold flex items-center gap-1"
                   >
-                    {isPlaying ? (
-                      <>
-                        <Pause className="w-3 h-3" /> Pause
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3 h-3" /> {snapshot.hasArrived ? 'Replay' : 'Play'}
-                      </>
-                    )}
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>{simpleMode ? 'Back' : 'Prev'}</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setSimTraveledM(0);
-                      setIsPlaying(true);
-                    }}
-                    title="Restart route navigation"
-                    aria-label="Restart route navigation"
-                    className="p-1.5 rounded-lg bg-[#131F35] hover:bg-slate-700 border border-slate-700 text-slate-200"
+                    disabled={!canStepNext}
+                    onClick={() =>
+                      setManualTraveledM(
+                        stepStops[Math.min(stepStops.length - 1, activeStepIndex + 1)]
+                      )
+                    }
+                    aria-label="Next step"
+                    data-testid="hud-next-step-btn"
+                    className="px-2.5 py-1 rounded-lg font-bold text-white flex items-center gap-0.5 disabled:opacity-40 cursor-pointer"
+                    style={{ backgroundColor: 'var(--k1-primary)' }}
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <span>Next Step</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
                   </button>
+                  {manualTraveledM > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setManualTraveledM(0)}
+                      title="Reset to start"
+                      aria-label="Reset to start"
+                      className="p-1.5 rounded-lg border cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--k1-bg-surface)',
+                        borderColor: 'var(--k1-border)',
+                        color: 'var(--k1-text-primary)',
+                      }}
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                    </button>
+                  )}
                 </div>
               )}
             </div>

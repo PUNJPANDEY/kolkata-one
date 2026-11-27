@@ -4,8 +4,8 @@
     "name": "Howrah Railway Station",
     "category": "railway_terminal",
     "coordinates": {
-      "lat": 22.583,
-      "lng": 88.3426
+      "lat": 22.5828,
+      "lng": 88.3424
     },
     "zone": "Howrah",
     "description": "India's busiest railway complex, terminus for Eastern & South Eastern Railways with integrated underwater Green Line Metro access and river ferry terminals.",
@@ -21,7 +21,9 @@
       "Howrah Bridge (Rabindra Setu)",
       "Rail Museum",
       "Howrah AC Market",
-      "Burrabazar Ghat (across river)"
+      "Burrabazar Ghat (across river)",
+      "Howrah Junction",
+      "Howrah Railway Station"
     ],
     "surrounding_stops": [
       {
@@ -86,7 +88,8 @@
     "nearby_landmarks": [
       "Howrah Municipal Corporation",
       "Sharat Sadan",
-      "Howrah District Hospital"
+      "Howrah District Hospital",
+      "Howrah Maidan"
     ],
     "surrounding_stops": [
       {
@@ -159,8 +162,8 @@
     "name": "Fairlie Place Ghat",
     "category": "ferry_ghat",
     "coordinates": {
-      "lat": 22.5732,
-      "lng": 88.3475
+      "lat": 22.5754,
+      "lng": 88.3453
     },
     "zone": "Riverfront",
     "description": "Key riverfront ferry terminus adjacent to BBD Bagh (Dalhousie Square) and Eastern Railway headquarters.",
@@ -225,7 +228,11 @@
       "Lal Dighi",
       "St. John's Church",
       "RBI Kolkata",
-      "GPO (General Post Office)"
+      "GPO (General Post Office)",
+      "BBD Bagh",
+      "Dalhousie",
+      "Writers Building",
+      "Fairlie Place"
     ],
     "surrounding_stops": [
       {
@@ -260,8 +267,8 @@
     "name": "Babu Ghat & Strand Road",
     "category": "transit_hub",
     "coordinates": {
-      "lat": 22.5645,
-      "lng": 88.3411
+      "lat": 22.5679,
+      "lng": 88.3413
     },
     "zone": "Riverfront",
     "description": "Major Hooghly river ferry pier and inter-district interstate bus terminal on Strand Road.",
@@ -325,7 +332,13 @@
       "New Market (SS Hogg Market)",
       "Tipu Sultan Mosque",
       "Curzon Park",
-      "KC Das Sweets"
+      "KC Das Sweets",
+      "Esplanade",
+      "Dharmatala",
+      "BBD Bagh",
+      "Green Line Interchange",
+      "Blue Line Interchange",
+      "New Market"
     ],
     "surrounding_stops": [
       {
@@ -376,8 +389,8 @@
     "name": "Sealdah Railway & Metro Complex",
     "category": "railway_terminal",
     "coordinates": {
-      "lat": 22.5672,
-      "lng": 88.3712
+      "lat": 22.568,
+      "lng": 88.3711
     },
     "zone": "Central Kolkata",
     "description": "Major suburban rail gateway serving millions of daily commuters from North & South 24 Parganas, fully integrated with Green Line Metro.",
@@ -393,7 +406,9 @@
       "Sealdah Court",
       "Koley Market",
       "NRS Medical College & Hospital",
-      "Baithakkhana Market"
+      "Baithakkhana Market",
+      "Sealdah Railway Station",
+      "NRS Medical College"
     ],
     "surrounding_stops": [
       {
@@ -436,8 +451,8 @@
     "name": "Phoolbagan Metro Station",
     "category": "metro_station",
     "coordinates": {
-      "lat": 22.5701,
-      "lng": 88.3912
+      "lat": 22.5723,
+      "lng": 88.3906
     },
     "zone": "Central Kolkata",
     "description": "First operational underground Green Line station on the eastern section, located at the bustling Phoolbagan-Kankurgachi intersection.",
@@ -450,7 +465,9 @@
     "nearby_landmarks": [
       "Gurudas College",
       "ESI Hospital Manicktala",
-      "VIP Market Kankurgachi"
+      "VIP Market Kankurgachi",
+      "Phoolbagan",
+      "Kankurgachi"
     ],
     "surrounding_stops": [
       {
@@ -477,8 +494,8 @@
     "name": "Salt Lake Stadium Metro Station",
     "category": "metro_station",
     "coordinates": {
-      "lat": 22.5709,
-      "lng": 88.4048
+      "lat": 22.5731,
+      "lng": 88.4031
     },
     "zone": "Salt Lake",
     "description": "Elevated Green Line station right at the western entrance of Vivekananda Yuba Bharati Krirangan (Salt Lake Stadium) on EM Bypass.",
@@ -492,7 +509,9 @@
       "Salt Lake Stadium (VYBK)",
       "AMRI Hospital",
       "Hyatt Regency",
-      "Salt Lake Gate 1"
+      "Salt Lake Gate 1",
+      "Yuva Bharati Krirangan",
+      "Kadapara"
     ],
     "surrounding_stops": [
       {
@@ -527,8 +546,8 @@
     "name": "Karunamoyee Bus & Metro Hub",
     "category": "transit_hub",
     "coordinates": {
-      "lat": 22.5866,
-      "lng": 88.4208
+      "lat": 22.5864,
+      "lng": 88.4215
     },
     "zone": "Salt Lake",
     "description": "The civic and transit epicenter of Salt Lake City, combining elevated Green Line metro, long-distance intercity bus terminal, and local feeder auto corridors.",
@@ -542,7 +561,9 @@
       "Central Park Salt Lake",
       "Mayukh Bhavan",
       "Bikash Bhavan",
-      "Salt Lake Central Bus Terminus"
+      "Salt Lake Central Bus Terminus",
+      "Karunamoyee",
+      "International Bus Terminus"
     ],
     "surrounding_stops": [
       {
@@ -585,8 +606,8 @@
     "name": "Salt Lake Sector V Metro Station",
     "category": "metro_station",
     "coordinates": {
-      "lat": 22.5802,
-      "lng": 88.4332
+      "lat": 22.5809,
+      "lng": 88.4291
     },
     "zone": "Salt Lake",
     "description": "Eastern terminal of the Green Line East-West Metro, serving Eastern India's largest Information Technology and Electronics park.",
@@ -601,7 +622,11 @@
       "Techno India University",
       "Webel Bhavan",
       "TCS Gitobitan",
-      "Infinity Think Tank"
+      "Infinity Think Tank",
+      "Sector V IT Park",
+      "College More",
+      "Wipro",
+      "Webel"
     ],
     "surrounding_stops": [
       {
@@ -703,8 +728,8 @@
     "name": "Bidhannagar Road Railway Station (Ultadanga)",
     "category": "railway_terminal",
     "coordinates": {
-      "lat": 22.5936,
-      "lng": 88.3924
+      "lat": 22.5913,
+      "lng": 88.391
     },
     "zone": "Salt Lake",
     "description": "Crucial suburban railway interchange on the Sealdah Main & North sections, providing massive commuter feeder flow into Salt Lake and Newtown.",
@@ -754,8 +779,8 @@
     "name": "Dum Dum Junction & Metro",
     "category": "transit_hub",
     "coordinates": {
-      "lat": 22.6225,
-      "lng": 88.3789
+      "lat": 22.6207,
+      "lng": 88.3931
     },
     "zone": "North Kolkata",
     "description": "Northern multimodal gateway connecting Suburban Rail (Sealdah North) with the Blue Line Metro.",
@@ -769,7 +794,9 @@
     "nearby_landmarks": [
       "Dum Dum Cantonment",
       "Jessore Road",
-      "Nagerbazar"
+      "Nagerbazar",
+      "Dum Dum Junction",
+      "Sinthee"
     ],
     "surrounding_stops": [
       {
@@ -796,8 +823,8 @@
     "name": "City Centre Salt Lake & Metro",
     "category": "metro_station",
     "coordinates": {
-      "lat": 22.5888,
-      "lng": 88.4082
+      "lat": 22.5882,
+      "lng": 88.4077
     },
     "zone": "Salt Lake",
     "description": "Green Line elevated station directly facing Charles Correa designed City Centre 1 mall.",
@@ -837,8 +864,8 @@
     "name": "College Street (Boi Para)",
     "category": "landmark",
     "coordinates": {
-      "lat": 22.576,
-      "lng": 88.3639
+      "lat": 22.5726,
+      "lng": 88.3622
     },
     "zone": "Central Kolkata",
     "description": "The world's largest second-hand book market and historic intellectual hub.",
@@ -903,7 +930,9 @@
       "Flurys",
       "Allen Park",
       "St. Xavier's College",
-      "Indian Museum"
+      "Indian Museum",
+      "Park Street",
+      "Chowringhee"
     ],
     "surrounding_stops": [
       {
@@ -919,6 +948,2173 @@
       "wheelchair_accessible": true,
       "tactile_paths": true,
       "elevator_present": true,
+      "escalators": false,
+      "crowd_index": "High",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_dakshineswar",
+    "name": "Dakshineswar Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.654032,
+      "lng": 88.363753
+    },
+    "zone": "North Kolkata & Airport",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "train",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Dakshineswar",
+      "Dakshineswar Kali Temple"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_dakshineswar",
+        "name": "Dakshineswar",
+        "mode": "bus",
+        "distance_meters": 160,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_baranagar",
+    "name": "Baranagar Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.653077,
+      "lng": 88.380596
+    },
+    "zone": "North Kolkata & Airport",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "train",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Baranagar",
+      "Dunlop"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_baranagar_metro_crossing",
+        "name": "Baranagar Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_noapara",
+    "name": "Noapara Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.639842,
+      "lng": 88.394134
+    },
+    "zone": "North Kolkata & Airport",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Noapara",
+      "Yellow Line Interchange",
+      "Blue Line Interchange"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "blue_noapara_auto",
+        "name": "Noapara Station Auto Stand",
+        "mode": "auto",
+        "distance_meters": 60,
+        "walking_min": 1,
+        "description": "Last-mile shared auto & e-rickshaw stand outside metro gate."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_belgachia",
+    "name": "Belgachhia Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.605924,
+      "lng": 88.386391
+    },
+    "zone": "North Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Belgachia",
+      "R.G. Kar Hospital"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_belgachia_metro",
+        "name": "Belgachia Metro",
+        "mode": "bus",
+        "distance_meters": 54,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_west_bengal_transport_corporation_belgachia_deopt",
+        "name": "West Bengal Transport Corporation - Belgachia Deopt",
+        "mode": "bus",
+        "distance_meters": 181,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_shyambazar",
+    "name": "Shyambazar Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.601335,
+      "lng": 88.372497
+    },
+    "zone": "North Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "tram",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Shyambazar",
+      "Five Point Crossing",
+      "Baghbazar"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_shyambazar_metro_crossing",
+        "name": "Shyambazar Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_shyam_bazar_five_point_crossing",
+        "name": "Shyam Bazar Five Point Crossing",
+        "mode": "bus",
+        "distance_meters": 137,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "High",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_shobhabazar_sutanuti",
+    "name": "Shobhabazar Sutanuti Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.595881,
+      "lng": 88.3652
+    },
+    "zone": "North Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Shobhabazar",
+      "Hatibagan"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_shobhabazar_sutanuti_metro_crossing",
+        "name": "Shobhabazar Sutanuti Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_girish_park",
+    "name": "Girish Park Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.587145,
+      "lng": 88.362942
+    },
+    "zone": "North Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Girish Park",
+      "Jorasanko"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_girish_park_metro_crossing",
+        "name": "Girish Park Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_mg_road",
+    "name": "Mahatma Gandhi Road Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.580921,
+      "lng": 88.361327
+    },
+    "zone": "Central Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "tram",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "MG Road",
+      "Burrabazar",
+      "College Street West"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_mahatma_gandhi_road_metro_crossing",
+        "name": "Mahatma Gandhi Road Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_central",
+    "name": "Central Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.572486,
+      "lng": 88.358743
+    },
+    "zone": "Central Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "tram",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Central Avenue",
+      "Bowbazar",
+      "Medical College"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_central_metro_crossing",
+        "name": "Central Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_college_street_boi_para",
+        "name": "College Street (Boi Para)",
+        "mode": "bus",
+        "distance_meters": 355,
+        "walking_min": 5,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "High",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_chandni_chowk",
+    "name": "Chandni Chowk Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.567012,
+      "lng": 88.354158
+    },
+    "zone": "Central Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "tram",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Chandni Chowk",
+      "Sabir Market"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_chandni_chowk_metro_crossing",
+        "name": "Chandni Chowk Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_esplanade",
+        "name": "Esplanade",
+        "mode": "bus",
+        "distance_meters": 370,
+        "walking_min": 5,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_maidan",
+    "name": "Maidan Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.549467,
+      "lng": 88.348788
+    },
+    "zone": "Central Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Maidan",
+      "Victoria Memorial North Gate",
+      "Brigade Parade Ground"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_maidan_bus_stop",
+        "name": "Maidan Bus Stop",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_rabindra_sadan",
+    "name": "Rabindra Sadan Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.54149,
+      "lng": 88.347349
+    },
+    "zone": "Central Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Rabindra Sadan",
+      "Victoria Memorial South Gate",
+      "Exide More",
+      "Nandan"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_exide",
+        "name": "Exide",
+        "mode": "bus",
+        "distance_meters": 31,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "High",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_netaji_bhavan",
+    "name": "Netaji Bhavan Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.533182,
+      "lng": 88.345927
+    },
+    "zone": "Central Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Netaji Bhavan",
+      "Bhowanipore",
+      "Paddapukur"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_netaji_bhavan_metro_crossing",
+        "name": "Netaji Bhavan Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_jatin_das_park",
+    "name": "Jatin Das Park Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.524154,
+      "lng": 88.346473
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Jatin Das Park",
+      "Hazra More"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_jatin_das_park",
+        "name": "Jatin Das Park",
+        "mode": "bus",
+        "distance_meters": 69,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_kalighat",
+    "name": "Kalighat Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.516875,
+      "lng": 88.345845
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Kalighat",
+      "Rashbehari Crossing",
+      "Kalighat Temple"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_kalighat",
+        "name": "Kalighat",
+        "mode": "bus",
+        "distance_meters": 43,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_rashbehari",
+        "name": "Rashbehari",
+        "mode": "bus",
+        "distance_meters": 44,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "High",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_rabindra_sarobar",
+    "name": "Rabindra Sarobar Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.507222,
+      "lng": 88.345494
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Rabindra Sarobar",
+      "Tollygunge Lake",
+      "Mudiali"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_rabindra_sarobar_tollygunge_bridge",
+        "name": "Rabindra Sarobar/Tollygunge Bridge",
+        "mode": "bus",
+        "distance_meters": 88,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_dps_road_tollygunge_phari",
+        "name": "DPS Road/Tollygunge Phari",
+        "mode": "bus",
+        "distance_meters": 421,
+        "walking_min": 6,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_mahanayak_uttam_kumar",
+    "name": "Mahanayak Uttam Kumar (Tollygunge) Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.494769,
+      "lng": 88.345088
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Tollygunge",
+      "Tollygunge Tram Depot",
+      "ITCF"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_tollygunj_metro",
+        "name": "Tollygunj Metro",
+        "mode": "bus",
+        "distance_meters": 41,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_tollygunge",
+        "name": "Tollygunge",
+        "mode": "bus",
+        "distance_meters": 103,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_netaji",
+    "name": "Netaji (Kudghat) Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.480993,
+      "lng": 88.346
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Kudghat",
+      "Netaji Nagar"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_kudghat",
+        "name": "Kudghat",
+        "mode": "bus",
+        "distance_meters": 46,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_kudghat_bus_stand",
+        "name": "Kudghat Bus Stand",
+        "mode": "bus",
+        "distance_meters": 68,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_masterda_surya_sen",
+    "name": "Masterda Surya Sen (Bansdroni) Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.4735,
+      "lng": 88.3609
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Bansdroni",
+      "Masterda Surya Sen"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_naktala",
+        "name": "Naktala",
+        "mode": "bus",
+        "distance_meters": 117,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_gitanjali",
+    "name": "Gitanjali (Naktala) Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.4694,
+      "lng": 88.37
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Naktala",
+      "Gitanjali"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_gitanjali_naktala_metro_crossing",
+        "name": "Gitanjali (Naktala) Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_kavi_nazrul",
+    "name": "Kavi Nazrul (Garia Bazar) Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.46425,
+      "lng": 88.38046
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Garia Bazar",
+      "Kavi Nazrul"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_kavi_nazrul_garia_bazar_metro_crossing",
+        "name": "Kavi Nazrul (Garia Bazar) Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "blue_shahid_khudiram",
+    "name": "Shahid Khudiram Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.465985,
+      "lng": 88.391541
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Blue Line Metro (North-South Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Shahid Khudiram",
+      "Garia More",
+      "Briji",
+      "Dhalai Bridge"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_shahid_khudiram_metro_crossing",
+        "name": "Shahid Khudiram Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_garia_station_bus_stand",
+        "name": "Garia Station Bus Stand",
+        "mode": "bus",
+        "distance_meters": 179,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "green_bengal_chemical",
+    "name": "Bengal Chemical Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.580067,
+      "lng": 88.401296
+    },
+    "zone": "Salt Lake",
+    "description": "Operational station on Green Line Metro (East-West Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Bengal Chemical",
+      "Mani Square"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_bengal_chemical_metro_crossing",
+        "name": "Bengal Chemical Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "green_city_centre",
+    "name": "City Centre Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.587099,
+      "lng": 88.407891
+    },
+    "zone": "Salt Lake",
+    "description": "Operational station on Green Line Metro (East-West Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "City Centre 1",
+      "Salt Lake"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_city_centre_metro_crossing",
+        "name": "City Centre Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "green_central_park",
+    "name": "Central Park Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.590474,
+      "lng": 88.415625
+    },
+    "zone": "Salt Lake",
+    "description": "Operational station on Green Line Metro (East-West Corridor).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Central Park",
+      "Bikash Bhavan"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_central_park_metro_crossing",
+        "name": "Central Park Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "orange_kavi_subhash",
+    "name": "Kavi Subhash Metro Station (Orange Line)",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.471109,
+      "lng": 88.398099
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Orange Line Metro (New Garia–EM Bypass).",
+    "available_modes": [
+      "metro",
+      "train",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "New Garia",
+      "Kavi Subhash Railway Station"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_206_bus_stop",
+        "name": "206 bus stop",
+        "mode": "bus",
+        "distance_meters": 145,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "orange_satyajit_ray",
+    "name": "Satyajit Ray Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.484678,
+      "lng": 88.392645
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Orange Line Metro (New Garia–EM Bypass).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Hiland Park",
+      "Peerless Hospital",
+      "Chak Garia"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_satyajit_ray_metro_crossing",
+        "name": "Satyajit Ray Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "orange_jyotirindra_nandi",
+    "name": "Jyotirindra Nandi Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.495626,
+      "lng": 88.398449
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Orange Line Metro (New Garia–EM Bypass).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Ajoy Nagar",
+      "Mukundapur",
+      "Metro Cash & Carry"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_medica",
+        "name": "Medica",
+        "mode": "bus",
+        "distance_meters": 133,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_metro_cash_carry",
+        "name": "Metro Cash & Carry",
+        "mode": "bus",
+        "distance_meters": 160,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "orange_kavi_sukanta",
+    "name": "Kavi Sukanta Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.505302,
+      "lng": 88.400996
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Orange Line Metro (New Garia–EM Bypass).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Kalikapur",
+      "Abishikta"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_kalikapur",
+        "name": "Kalikapur",
+        "mode": "bus",
+        "distance_meters": 81,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_kalikapur_2",
+        "name": "Kalikapur",
+        "mode": "bus",
+        "distance_meters": 297,
+        "walking_min": 4,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "orange_hemanta_mukhopadhyay",
+    "name": "Hemanta Mukhopadhyay (Ruby) Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.514851,
+      "lng": 88.401428
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Orange Line Metro (New Garia–EM Bypass).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Ruby Hospital Crossing",
+      "Acropolis Mall",
+      "Kasba"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_ruby_2",
+        "name": "Ruby",
+        "mode": "bus",
+        "distance_meters": 42,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_ruby",
+        "name": "Ruby",
+        "mode": "bus",
+        "distance_meters": 171,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "orange_vip_bazar",
+    "name": "VIP Bazar Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.524685,
+      "lng": 88.396233
+    },
+    "zone": "South Kolkata",
+    "description": "Operational station on Orange Line Metro (New Garia–EM Bypass).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "VIP Bazar",
+      "Tagore Park"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_vip_bazar_metro_crossing",
+        "name": "VIP Bazar Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_vip_bazar",
+        "name": "VIP Bazar",
+        "mode": "bus",
+        "distance_meters": 167,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "orange_ritwik_ghatak",
+    "name": "Ritwik Ghatak Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.532999,
+      "lng": 88.396419
+    },
+    "zone": "Central Kolkata",
+    "description": "Operational station on Orange Line Metro (New Garia–EM Bypass).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Bantala More",
+      "Science City South"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_ritwik_ghatak_metro_crossing",
+        "name": "Ritwik Ghatak Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_uttara_panchanna_gram",
+        "name": "Uttara Panchanna Gram",
+        "mode": "bus",
+        "distance_meters": 227,
+        "walking_min": 3,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "orange_barun_sengupta",
+    "name": "Barun Sengupta Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.543807,
+      "lng": 88.399276
+    },
+    "zone": "Central Kolkata",
+    "description": "Operational station on Orange Line Metro (New Garia–EM Bypass).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Science City",
+      "Topsia",
+      "Mirania"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_barun_sengupta_metro_crossing",
+        "name": "Barun Sengupta Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_science_city",
+        "name": "Science City",
+        "mode": "bus",
+        "distance_meters": 317,
+        "walking_min": 4,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "orange_beleghata",
+    "name": "Beleghata Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.550708,
+      "lng": 88.403985
+    },
+    "zone": "Central Kolkata",
+    "description": "Operational station on Orange Line Metro (New Garia–EM Bypass).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Beleghata",
+      "Metropolitan",
+      "Chingrighata South"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_beleghata_metro_crossing",
+        "name": "Beleghata Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_metropolitan",
+        "name": "Metropolitan",
+        "mode": "bus",
+        "distance_meters": 320,
+        "walking_min": 4,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "purple_joka",
+    "name": "Joka Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.452347,
+      "lng": 88.301824
+    },
+    "zone": "Howrah",
+    "description": "Operational station on Purple Line Metro (Joka–Majerhat).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Joka",
+      "IIM Calcutta",
+      "Diamond Harbour Road"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_joka_metro_crossing",
+        "name": "Joka Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "purple_thakurpukur",
+    "name": "Thakurpukur Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.464368,
+      "lng": 88.307532
+    },
+    "zone": "Howrah",
+    "description": "Operational station on Purple Line Metro (Joka–Majerhat).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Thakurpukur Bazar"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_thakurpukur_metro_crossing",
+        "name": "Thakurpukur Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "purple_sakher_bazar",
+    "name": "Sakher Bazar Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.474853,
+      "lng": 88.309959
+    },
+    "zone": "Howrah",
+    "description": "Operational station on Purple Line Metro (Joka–Majerhat).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Sakher Bazar",
+      "Silpara"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_sakher_bazar_metro_crossing",
+        "name": "Sakher Bazar Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "purple_behala_chowrasta",
+    "name": "Behala Chowrasta Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.487355,
+      "lng": 88.313379
+    },
+    "zone": "Howrah",
+    "description": "Operational station on Purple Line Metro (Joka–Majerhat).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Behala Chowrasta",
+      "James Long Sarani"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_behala_chowrashta",
+        "name": "Behala Chowrashta",
+        "mode": "bus",
+        "distance_meters": 63,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_vivekananda_college",
+        "name": "Vivekananda College",
+        "mode": "bus",
+        "distance_meters": 145,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "purple_behala_bazar",
+    "name": "Behala Bazar Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.498759,
+      "lng": 88.317387
+    },
+    "zone": "Howrah",
+    "description": "Operational station on Purple Line Metro (Joka–Majerhat).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Behala Bazar",
+      "Tram Depot"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_behala_tram_depot",
+        "name": "Behala Tram Depot",
+        "mode": "bus",
+        "distance_meters": 84,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_behala_notun_bajar",
+        "name": "Behala Notun Bajar",
+        "mode": "bus",
+        "distance_meters": 99,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "purple_taratala",
+    "name": "Taratala Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.507686,
+      "lng": 88.320384
+    },
+    "zone": "Howrah",
+    "description": "Operational station on Purple Line Metro (Joka–Majerhat).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Taratala",
+      "Brace Bridge"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_pathak_para",
+        "name": "Pathak Para",
+        "mode": "bus",
+        "distance_meters": 148,
+        "walking_min": 2,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_ajanta_cinema",
+        "name": "Ajanta Cinema",
+        "mode": "bus",
+        "distance_meters": 235,
+        "walking_min": 3,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "purple_majerhat",
+    "name": "Majerhat Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.519147,
+      "lng": 88.323656
+    },
+    "zone": "Howrah",
+    "description": "Operational station on Purple Line Metro (Joka–Majerhat).",
+    "available_modes": [
+      "metro",
+      "train",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Majerhat Railway Station",
+      "New Alipore West"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_majerhat_metro_crossing",
+        "name": "Majerhat Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_mint",
+        "name": "Mint",
+        "mode": "bus",
+        "distance_meters": 361,
+        "walking_min": 5,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "yellow_dum_dum_cantt",
+    "name": "Dum Dum Cantonment Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.637594,
+      "lng": 88.412162
+    },
+    "zone": "North Kolkata & Airport",
+    "description": "Operational station on Yellow Line Metro (Noapara–Airport).",
+    "available_modes": [
+      "metro",
+      "train",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Dum Dum Cantonment",
+      "Nagerbazar North"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_dum_dum_cantonment_metro_crossing",
+        "name": "Dum Dum Cantonment Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "yellow_jessore_road",
+    "name": "Jessore Road Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.639265,
+      "lng": 88.42977
+    },
+    "zone": "North Kolkata & Airport",
+    "description": "Operational station on Yellow Line Metro (Noapara–Airport).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Jessore Road",
+      "Airport Gate 1 Approach"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_jessore_road_metro_crossing",
+        "name": "Jessore Road Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_airport_no_1_gate",
+        "name": "Airport No. 1 Gate",
+        "mode": "bus",
+        "distance_meters": 301,
+        "walking_min": 4,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "yellow_jai_hind",
+    "name": "Jai Hind (Airport) Metro Station",
+    "category": "metro_station",
+    "coordinates": {
+      "lat": 22.647306,
+      "lng": 88.437303
+    },
+    "zone": "North Kolkata & Airport",
+    "description": "Operational station on Yellow Line Metro (Noapara–Airport).",
+    "available_modes": [
+      "metro",
+      "bus",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Netaji Subhas Chandra Bose International Airport",
+      "Airport Terminal"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bus_jai_hind_airport_metro_crossing",
+        "name": "Jai Hind (Airport) Metro Crossing",
+        "mode": "bus",
+        "distance_meters": 30,
+        "walking_min": 1,
+        "description": "Nearby bus & auto stop serving local corridors."
+      },
+      {
+        "id": "bus_airport_bus_stand_lines_vs1_vs2_ac37a_ac39_ac43_ac49a",
+        "name": "Airport Bus Stand (lines VS1, VS2, AC37A, AC39, AC43, AC49A)",
+        "mode": "bus",
+        "distance_meters": 319,
+        "walking_min": 4,
+        "description": "Nearby bus & auto stop serving local corridors."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": true,
+      "elevator_present": true,
+      "escalators": true,
+      "crowd_index": "Moderate",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "victoria_memorial",
+    "name": "Victoria Memorial",
+    "category": "landmark",
+    "coordinates": {
+      "lat": 22.5448,
+      "lng": 88.3426
+    },
+    "zone": "Central Kolkata",
+    "description": "Iconic white marble monument and museum on Queens Way / Maidan, accessible via Maidan & Rabindra Sadan Metro stations and Exide buses.",
+    "available_modes": [
+      "bus",
+      "taxi",
+      "auto",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Queens Way",
+      "St. Paul's Cathedral",
+      "Birla Planetarium",
+      "Maidan",
+      "Exide More"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "vm_maidan_walk",
+        "name": "Maidan Metro Station (Blue Line)",
+        "mode": "metro",
+        "distance_meters": 820,
+        "walking_min": 10,
+        "description": "Blue Line north approach across Brigade Maidan."
+      },
+      {
+        "id": "vm_rabindra_sadan_walk",
+        "name": "Rabindra Sadan Metro Station (Blue Line)",
+        "mode": "metro",
+        "distance_meters": 740,
+        "walking_min": 9,
+        "description": "Blue Line south approach via Cathedral Road."
+      },
+      {
+        "id": "vm_exide_bus",
+        "name": "Exide / Victoria South Gate Bus Stop",
+        "mode": "bus",
+        "distance_meters": 580,
+        "walking_min": 7,
+        "description": "Major AJC Bose Road bus corridor."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": false,
+      "elevator_present": false,
+      "escalators": false,
+      "crowd_index": "High",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "new_town_biswa_bangla",
+    "name": "New Town (Biswa Bangla Gate)",
+    "category": "commercial_hub",
+    "coordinates": {
+      "lat": 22.5801,
+      "lng": 88.4586
+    },
+    "zone": "New Town",
+    "description": "Biswa Bangla Sarani hub in New Town Action Area I connecting Axis Mall, Narkelbagan, Eco Park, and Sector V buses.",
+    "available_modes": [
+      "bus",
+      "auto",
+      "taxi",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Biswa Bangla Gate",
+      "Narkelbagan",
+      "Axis Mall",
+      "Novotel",
+      "Eco Park"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "nt_bus",
+        "name": "Narkelbagan / Biswa Bangla Gate Bus Stop",
+        "mode": "bus",
+        "distance_meters": 90,
+        "walking_min": 1,
+        "description": "S-12, AC-12, 239, V9, AC-55 airport & Sector V buses."
+      },
+      {
+        "id": "nt_sector_v_feeder",
+        "name": "Salt Lake Sector V Metro (via Feeder Bus/Auto)",
+        "mode": "metro",
+        "distance_meters": 3100,
+        "walking_min": 38,
+        "description": "10 min bus/auto ride west to Green Line Sector V Metro."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": false,
+      "elevator_present": false,
+      "escalators": false,
+      "crowd_index": "High",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "jadavpur_8b",
+    "name": "Jadavpur 8B Bus Stand",
+    "category": "bus_terminal",
+    "coordinates": {
+      "lat": 22.49565,
+      "lng": 88.37061
+    },
+    "zone": "South Kolkata",
+    "description": "Major South Kolkata transit terminal adjacent to Jadavpur University and Sukanta Setu.",
+    "available_modes": [
+      "bus",
+      "train",
+      "auto",
+      "taxi",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Jadavpur University",
+      "8B Terminus",
+      "South City Mall",
+      "Dhakuria"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "j8b_bus",
+        "name": "Jadavpur 8B Bus Terminus",
+        "mode": "bus",
+        "distance_meters": 40,
+        "walking_min": 1,
+        "description": "Origin/terminus for E-1, AC-1, S-9, 45, and south-corridor buses."
+      },
+      {
+        "id": "j8b_rail",
+        "name": "Jadavpur Railway Station",
+        "mode": "train",
+        "distance_meters": 520,
+        "walking_min": 7,
+        "description": "Sealdah South Suburban EMU line."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": false,
+      "elevator_present": false,
+      "escalators": false,
+      "crowd_index": "High",
+      "data_confidence": "VERIFIED"
+    },
+    "data_status": "VERIFIED"
+  },
+  {
+    "id": "ballygunge_station",
+    "name": "Ballygunge Junction & Phari",
+    "category": "transit_hub",
+    "coordinates": {
+      "lat": 22.5262,
+      "lng": 88.3746
+    },
+    "zone": "South Kolkata",
+    "description": "Busy South Kolkata suburban railway junction & Gariahat/Park Circus bus connector.",
+    "available_modes": [
+      "train",
+      "bus",
+      "auto",
+      "taxi",
+      "walking"
+    ],
+    "nearby_landmarks": [
+      "Ballygunge Railway Station",
+      "Gariahat Market",
+      "Ballygunge Phari",
+      "Cornfield Road"
+    ],
+    "surrounding_stops": [
+      {
+        "id": "bly_bus",
+        "name": "Ballygunge Station / Gariahat Bus Stop",
+        "mode": "bus",
+        "distance_meters": 80,
+        "walking_min": 1,
+        "description": "45, AC-2B, C-8, and Gariahat arterial buses."
+      }
+    ],
+    "accessibility": {
+      "wheelchair_accessible": true,
+      "tactile_paths": false,
+      "elevator_present": false,
       "escalators": false,
       "crowd_index": "High",
       "data_confidence": "VERIFIED"

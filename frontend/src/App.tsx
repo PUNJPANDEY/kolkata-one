@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Navbar } from './components/Navbar';
-import { LandingPage } from './pages/LandingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { JourneyPlannerPage } from './pages/JourneyPlannerPage';
 import { ExploreLocationsPage } from './pages/ExploreLocationsPage';
@@ -11,6 +10,8 @@ import { AboutPage } from './pages/AboutPage';
 import { fetchLocations, FALLBACK_LOCATIONS } from './services/api';
 import { hubToPlacePoint } from './services/locationService';
 import { LocationItem, PlacePoint } from './types';
+import { KolkataSceneBackdrop } from './components/KolkataSceneBackdrop';
+import { Footer } from './components/Footer';
 
 const DEFAULT_ORIGIN: PlacePoint = hubToPlacePoint(FALLBACK_LOCATIONS[0]);
 const DEFAULT_DEST: PlacePoint = hubToPlacePoint(
@@ -18,7 +19,7 @@ const DEFAULT_DEST: PlacePoint = hubToPlacePoint(
 );
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<string>('landing');
+  const [activeTab, setActiveTab] = useState<string>('home');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
   const [locations, setLocations] = useState<LocationItem[]>(FALLBACK_LOCATIONS);
   const [plannerOrigin, setPlannerOrigin] = useState<PlacePoint>(DEFAULT_ORIGIN);
@@ -47,29 +48,23 @@ export function App() {
     handleQuickRoute(hubToPlacePoint(orig), hubToPlacePoint(dest));
   };
 
-  const getTabTitle = () => {
-    switch (activeTab) {
-      case 'landing':
-        return 'Overview & Vision';
-      case 'dashboard':
-        return 'Urban Mobility Hub';
-      case 'planner':
-        return 'Dynamic Journey Planner & HUD';
-      case 'explore':
-        return 'Transit & Location Explorer';
-      case 'saved':
-        return 'Saved Routes & Commutes';
-      case 'insights':
-        return 'Mobility Gap Intelligence';
-      case 'about':
-        return 'Architecture & Team AKYA';
-      default:
-        return 'KOLKATA ONE';
-    }
-  };
+  const showPlanner = activeTab === 'home' || activeTab === 'planner';
 
   return (
-    <div className="min-h-dvh bg-[#070D19] flex text-[#F1F5F9]">
+    <div className="min-h-dvh flex flex-col k1-paper-canvas relative">
+      {/* Paper Fibre Grain Overlay */}
+      <div className="k1-paper-grain" aria-hidden="true" />
+
+      {/* Full-Screen Layered Animated Kolkata Heritage Scene Backdrop */}
+      <KolkataSceneBackdrop />
+
+      {/* Responsive Header & Mobile Drawer */}
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        onToggleMobileMenu={() => setMobileSidebarOpen((p) => !p)}
+      />
+
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -77,58 +72,54 @@ export function App() {
         setMobileOpen={setMobileSidebarOpen}
       />
 
-      <div className="flex-1 flex flex-col lg:pl-72 min-w-0">
-        <Navbar
-          onToggleSidebar={() => setMobileSidebarOpen((prev) => !prev)}
-          activeTabTitle={getTabTitle()}
-          onOpenPlanner={() => setActiveTab('planner')}
-        />
+      {/* Main Content */}
+      <main className="flex-1 relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-16">
+        {showPlanner && (
+          <JourneyPlannerPage
+            key={`${plannerOrigin.id}_${plannerDestination.id}`}
+            allLocations={locations}
+            initialOrigin={plannerOrigin}
+            initialDestination={plannerDestination}
+            showHero={activeTab === 'home'}
+          />
+        )}
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          {activeTab === 'landing' && (
-            <LandingPage
-              onPlanJourney={() => setActiveTab('planner')}
-              onExploreMobility={() => setActiveTab('insights')}
-              onExploreLocations={() => setActiveTab('explore')}
-            />
-          )}
+        {activeTab === 'transport' && (
+          <DashboardPage
+            onQuickRoute={handleQuickRouteById}
+            onOpenPlanner={() => setActiveTab('planner')}
+            allLocations={locations}
+          />
+        )}
 
-          {activeTab === 'dashboard' && (
-            <DashboardPage
-              onQuickRoute={handleQuickRouteById}
-              onOpenPlanner={() => setActiveTab('planner')}
-              allLocations={locations}
-            />
-          )}
+        {activeTab === 'explore' && (
+          <ExploreLocationsPage
+            locations={locations}
+            onSelectRoute={handleQuickRoute}
+          />
+        )}
 
-          {activeTab === 'planner' && (
-            <JourneyPlannerPage
-              key={`${plannerOrigin.id}_${plannerDestination.id}`}
-              allLocations={locations}
-              initialOrigin={plannerOrigin}
-              initialDestination={plannerDestination}
-            />
-          )}
+        {activeTab === 'saved' && (
+          <MyJourneysPage
+            locations={locations}
+            onPlanRoute={handleQuickRoute}
+          />
+        )}
 
-          {activeTab === 'explore' && (
-            <ExploreLocationsPage
-              locations={locations}
-              onSelectRoute={handleQuickRoute}
-            />
-          )}
+        {activeTab === 'insights' && (
+          <div className="space-y-10">
+            <MobilityInsightsPage />
+            <AboutPage />
+          </div>
+        )}
+      </main>
 
-          {activeTab === 'saved' && (
-            <MyJourneysPage
-              locations={locations}
-              onPlanRoute={handleQuickRoute}
-            />
-          )}
-
-          {activeTab === 'insights' && <MobilityInsightsPage />}
-
-          {activeTab === 'about' && <AboutPage />}
-        </main>
-      </div>
+      <Footer
+        onNavigate={(tab) => {
+          setActiveTab(tab);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
     </div>
   );
 }

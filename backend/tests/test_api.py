@@ -10,8 +10,8 @@ import os
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from data.locations import LOCATIONS_DB, get_all_locations, get_location_by_id, search_locations
-from data.network import TRANSIT_LINES
-from services.graph_engine import MultimodalGraphEngine
+from data.network import TRANSIT_LINES, WALKING_LINKS
+from services.graph_engine import MultimodalGraphEngine, haversine_meters
 from services.jis_scorer import JISScoringEngine
 from services.mobility_insights import get_city_mobility_insights
 from models.schemas import PlanJourneyRequest, DynamicPointInput, Coordinates
@@ -214,6 +214,107 @@ class TestKolkataOneBackend(unittest.TestCase):
         self.assertIn("Can't go", by_mode["tram"].status)
         self.assertFalse(by_mode["metro"].feasible)
         self.assertIsNotNone(res.options[0].fare_details)
+
+    def test_kolkata_geographic_bounds_and_sync(self):
+        # Verify every hub lies inside real Kolkata/Howrah metropolitan bounds and syncs with frontend JSON
+        import json
+        fe_path = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "src", "data", "kolkataHubs.json")
+        )
+        with open(fe_path, "r", encoding="utf-8") as f:
+            fe_hubs = {h["id"]: h for h in json.load(f)}
+
+        self.assertEqual(set(LOCATIONS_DB.keys()), set(fe_hubs.keys()))
+        for hid, loc in LOCATIONS_DB.items():
+            self.assertTrue(22.35 <= loc.coordinates.lat <= 22.85, f"{hid} lat out of Kolkata range")
+            self.assertTrue(88.20 <= loc.coordinates.lng <= 88.65, f"{hid} lng out of Kolkata range")
+            fh = fe_hubs[hid]
+            self.assertAlmostEqual(loc.coordinates.lat, fh["coordinates"]["lat"], places=5, msg=f"{hid} lat sync mismatch")
+            self.assertAlmostEqual(loc.coordinates.lng, fh["coordinates"]["lng"], places=5, msg=f"{hid} lng sync mismatch")
+
+        for lid, line in TRANSIT_LINES.items():
+            stops = line["stops"]
+            for idx, sid in enumerate(stops):
+                self.assertIn(sid, LOCATIONS_DB, f"{lid} stop {sid} missing from LOCATIONS_DB")
+                if idx > 0:
+                    seg_dist = haversine_meters(
+                        LOCATIONS_DB[stops[idx - 1]].coordinates,
+                        LOCATIONS_DB[sid].coordinates,
+                    )
+                    self.assertLess(seg_dist, 12000, f"{lid} implausible stop jump: {seg_dist}m")
+
+        for link in WALKING_LINKS:
+            self.assertIn(link["from"], LOCATIONS_DB)
+            self.assertIn(link["to"], LOCATIONS_DB)
+
+    def test_route_leg_coordinate_continuity(self):
+        # Verify multi-leg connections align end-to-start without geographical teleports
+        pairs = [
+            ("howrah_station", "sector_v_metro"),
+            ("dum_dum_station", "babu_ghat"),
+            ("sealdah_station", "sector_v_metro"),
+        ]
+        for oid, did in pairs:
+            res = plan_journey(PlanJourneyRequest(origin_id=oid, destination_id=did))
+            for opt in res.options:
+                self.assertGreater(len(opt.legs), 0)
+                start_gap = haversine_meters(res.origin.coordinates, opt.legs[0].from_coordinates)
+                end_gap = haversine_meters(opt.legs[-1].to_coordinates, res.destination.coordinates)
+                self.assertLessEqual(start_gap, 15.0, f"{opt.route_id} origin mismatch")
+                self.assertLessEqual(end_gap, 15.0, f"{opt.route_id} destination mismatch")
+                for i in range(len(opt.legs) - 1):
+                    xfer_gap = haversine_meters(
+                        opt.legs[i].to_coordinates,
+                        opt.legs[i + 1].from_coordinates,
+                    )
+                    self.assertLessEqual(
+                        xfer_gap,
+                        15.0,
+                        f"{opt.route_id} leg {i}->{i+1} disconnect: {xfer_gap}m",
+                    )
+
+    def test_shyambazar_to_girish_park_uses_blue_line_metro(self):
+        res = plan_journey(
+            PlanJourneyRequest(
+                origin_id="blue_shyambazar",
+                destination_id="blue_girish_park",
+                preference="Best Overall",
+            )
+        )
+        self.assertGreater(len(res.options), 0)
+        by_mode = {m.mode: m for m in res.mode_feasibility}
+        self.assertTrue(by_mode["metro"].feasible, "Blue Line connects Shyambazar to Girish Park")
+        top = res.options[0]
+        self.assertIn("metro", top.primary_modes)
+        self.assertEqual(top.total_fare_inr, 10.0)
+        metro_leg = next(lg for lg in top.legs if lg.mode == "metro")
+        self.assertIn("Shobhabazar Sutanuti", metro_leg.intermediate_stops)
+        self.assertEqual(metro_leg.fare_details.fare_type, "official")
+
+    def test_shyambazar_to_victoria_memorial_prefers_metro_over_bus(self):
+        res = plan_journey(
+            PlanJourneyRequest(
+                origin_id="blue_shyambazar",
+                destination_id="victoria_memorial",
+                preference="Best Overall",
+            )
+        )
+        top = res.options[0]
+        self.assertIn("metro", top.primary_modes, "Metro should outrank surface bus on Best Overall")
+        self.assertTrue(any("bus" in opt.primary_modes and any(lg.route_number for lg in opt.legs) for opt in res.options))
+
+    def test_verified_bus_and_metro_dataset_integrity(self):
+        from data.transit_datasets import BUS_DATASET, METRO_DATASET, BUS_STOPS, BUS_ROUTES
+        self.assertEqual(len(METRO_DATASET["lines"]), 5)
+        self.assertGreaterEqual(METRO_DATASET["meta"]["total_operational_stations"], 55)
+        self.assertGreaterEqual(len(BUS_ROUTES), 350)
+        for rt in BUS_ROUTES:
+            sids = rt["stop_ids"]
+            self.assertGreaterEqual(len(sids), 4, f"Route {rt['id']} has <4 stops")
+            for k in range(len(sids)):
+                self.assertIn(sids[k], BUS_STOPS)
+                if k > 0:
+                    self.assertNotEqual(sids[k], sids[k - 1], f"Consecutive duplicate stop in {rt['id']}")
 
 
 if __name__ == "__main__":

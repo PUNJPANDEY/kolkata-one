@@ -1,34 +1,66 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+:root,
+[data-theme="cream"] {
+  --k1-bg-canvas: #FBF7EE;
+  --k1-bg-surface: #FFFDF8;
+  --k1-bg-elevated: #F4EDE0;
+  --k1-bg-muted: #EFE7D8;
+  --k1-bg-glass: rgba(251, 247, 238, 0.90);
+  --k1-border: rgba(15, 36, 66, 0.13);
+  --k1-border-strong: rgba(200, 35, 44, 0.55);
+
+  --k1-primary: #C8232C;
+  --k1-primary-hover: #A81B23;
+  --k1-primary-soft: rgba(200, 35, 44, 0.10);
+  --k1-ink: #0F2442;
+  --k1-blue: #2B5C8F;
+  --k1-amber: #C97608;
+  --k1-amber-soft: rgba(201, 118, 8, 0.12);
+  --k1-emerald: #15803D;
+  --k1-emerald-soft: rgba(21, 128, 61, 0.11);
+
+  --k1-text-primary: #0F2442;
+  --k1-text-secondary: #3E4E65;
+  --k1-text-muted: #64748B;
+
+  --k1-shadow-card: 0 12px 32px -12px rgba(15, 36, 66, 0.12), 0 2px 6px rgba(15, 36, 66, 0.04);
+  --k1-shadow-pill: 0 18px 42px -12px rgba(15, 36, 66, 0.14);
+  --k1-paper-grain-opacity: 0.04;
+  --k1-sky-wash: radial-gradient(circle at 82% 24%, rgba(235, 116, 48, 0.11), transparent 45%);
+}
+
+[data-theme="midnight"] {
+  --k1-bg-canvas: #0A1324;
+  --k1-bg-surface: #101D35;
+  --k1-bg-elevated: #162746;
+  --k1-bg-muted: #0D172B;
+  --k1-bg-glass: rgba(10, 19, 36, 0.88);
+  --k1-border: rgba(226, 232, 240, 0.14);
+  --k1-border-strong: rgba(226, 74, 66, 0.60);
+
+  --k1-primary: #E24A42;
+  --k1-primary-hover: #CC3931;
+  --k1-primary-soft: rgba(226, 74, 66, 0.18);
+  --k1-ink: #F2ECE0;
+  --k1-blue: #67B0DF;
+  --k1-amber: #F59E0B;
+  --k1-amber-soft: rgba(245, 158, 11, 0.15);
+  --k1-emerald: #34D399;
+  --k1-emerald-soft: rgba(52, 211, 153, 0.14);
+
+  --k1-text-primary: #F3EFE6;
+  --k1-text-secondary: #B4C1D4;
+  --k1-text-muted: #7C8EA8;
+
+  --k1-shadow-card: 0 16px 40px -10px rgba(2, 6, 18, 0.65);
+  --k1-shadow-pill: 0 22px 48px -12px rgba(2, 6, 18, 0.72);
+  --k1-paper-grain-opacity: 0.025;
+  --k1-sky-wash: radial-gradient(circle at 84% 22%, rgba(243, 239, 230, 0.10), transparent 42%);
+}
+
 @layer base {
-  :root {
-    /* Core Surface & Background Tokens */
-    --k1-bg-canvas: #070D19;
-    --k1-bg-surface: #0D1627;
-    --k1-bg-elevated: #131F35;
-    --k1-bg-glass: rgba(13, 22, 39, 0.86);
-    --k1-border: rgba(148, 163, 184, 0.16);
-    --k1-border-strong: rgba(6, 214, 200, 0.35);
-
-    /* Brand & Accent Tokens */
-    --k1-primary: #06D6C8;       /* Electric Cyan */
-    --k1-primary-hover: #00B8AC;
-    --k1-amber: #F59E0B;         /* Warm Amber for Fares & Highlights */
-    --k1-vermilion: #E14D43;     /* Kolkata Vermilion Accent */
-
-    /* Text Tokens */
-    --k1-text-primary: #F1F5F9;
-    --k1-text-secondary: #94A3B8;
-    --k1-text-muted: #64748B;
-
-    /* Semantic Status Tokens */
-    --k1-success: #10B981;
-    --k1-warning: #F59E0B;
-    --k1-error: #EF4444;
-    --k1-disabled: #475569;
-  }
-
   html,
   body {
     margin: 0;
@@ -38,6 +70,9 @@
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
+    transition:
+      background-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 360ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   #root {
@@ -45,13 +80,44 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    margin: 0;
-    padding: 0;
-    text-align: left;
+    position: relative;
   }
 }
 
-/* Custom Dark Scrollbars */
+.k1-serif {
+  font-family: "Fraunces", Georgia, serif;
+}
+
+/* Subtle paper-fibre texture & ambient watercolour wash overlay */
+.k1-paper-canvas {
+  background-color: var(--k1-bg-canvas);
+  background-image: var(--k1-sky-wash);
+  position: relative;
+  transition:
+    background-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.k1-paper-grain {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  opacity: var(--k1-paper-grain-opacity);
+  transition: opacity 420ms ease;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Smooth Midnight Mode OpenStreetMap tile styling without API-key watermarks */
+.leaflet-tile-pane {
+  transition: filter 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.k1-map-midnight-tiles .leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(180deg) brightness(0.92) contrast(0.92) saturate(0.75);
+}
+
+/* Custom Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -60,32 +126,38 @@
   background: var(--k1-bg-canvas);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: rgba(100, 116, 139, 0.35);
   border-radius: 4px;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(6, 214, 200, 0.45);
-}
 
-/* Leaflet Dark-Framed Integration */
+/* Leaflet Theme Framing */
 .leaflet-container {
   width: 100%;
   height: 100%;
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   z-index: 10;
   font-family: inherit;
-  background: #0D1627;
+  background: var(--k1-bg-elevated);
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: #0D1627 !important;
-  color: #F1F5F9 !important;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+  background: var(--k1-bg-surface) !important;
+  color: var(--k1-text-primary) !important;
+  border: 1px solid var(--k1-border);
+  box-shadow: var(--k1-shadow-card) !important;
 }
 
-/* Polished Animations */
+/* Smooth GPU-friendly Motion Keyframes */
+@keyframes k1FadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes k1FadeSlideUp {
   from {
     opacity: 0;
@@ -117,12 +189,343 @@
   }
 }
 
+@keyframes k1StrokeReveal {
+  0% {
+    stroke-dashoffset: 480;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes k1WatercolourFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes k1InkDraw {
+  0% {
+    stroke-dashoffset: 620;
+    opacity: 0.25;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes k1FillSettle {
+  0% {
+    opacity: 0.08;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes k1VehicleStrokeDraw {
+  0% {
+    stroke-dashoffset: 380;
+    opacity: 0.2;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes k1PigmentBloom {
+  0% {
+    opacity: 0.05;
+    transform: scale(0.92);
+  }
+  65% {
+    opacity: 0.95;
+    transform: scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes k1WashDissolveOut {
+  0% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.05) translate3d(-10px, -4px, 0);
+    filter: blur(5px);
+  }
+}
+
+@keyframes k1CloudDriftSlow {
+  0% {
+    transform: translate3d(-6%, 0, 0);
+  }
+  50% {
+    transform: translate3d(6%, -4px, 0);
+  }
+  100% {
+    transform: translate3d(-6%, 0, 0);
+  }
+}
+
+@keyframes k1CloudDriftWide {
+  0% {
+    transform: translate3d(5%, 0, 0);
+  }
+  50% {
+    transform: translate3d(-6%, 4px, 0);
+  }
+  100% {
+    transform: translate3d(5%, 0, 0);
+  }
+}
+
+@keyframes k1BirdsGlide {
+  0% {
+    transform: translate3d(-12%, 8px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.72;
+  }
+  88% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(110%, -18px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes k1WingFlap {
+  0%, 100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.45);
+  }
+}
+
+@keyframes k1RippleShift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(10px, 0, 0);
+    opacity: 0.92;
+  }
+}
+
+@keyframes k1BranchSway {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-1.6deg);
+  }
+}
+
+@keyframes k1LampSway {
+  0%, 100% {
+    transform: rotate(-1deg);
+  }
+  50% {
+    transform: rotate(1.4deg);
+  }
+}
+
+@keyframes k1LanternPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes k1SunGlow {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes k1StarTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes k1PetalDrift {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.68;
+  }
+  82% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(-48px, 85px, 0) rotate(42deg);
+    opacity: 0;
+  }
+}
+
+@keyframes k1WashBreathe {
+  0%, 100% {
+    opacity: 0.68;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06) translate3d(8px, -6px, 0);
+  }
+}
+
+@keyframes k1WheelRock {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -1.5px, 0);
+  }
+}
+
+@keyframes k1SunbeamShift {
+  0%, 100% {
+    opacity: 0.42;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.72;
+    transform: translate3d(-12px, 6px, 0) scale(1.04);
+  }
+}
+
+@keyframes k1TreeSway {
+  0%, 100% {
+    transform: rotate(-1.2deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: rotate(1.6deg) translate3d(3px, 1px, 0);
+  }
+}
+
+@keyframes k1TrafficGlideRight {
+  0% {
+    transform: translate3d(-160px, 0, 0);
+    opacity: 0;
+  }
+  6% {
+    opacity: 0.72;
+  }
+  92% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(1620px, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes k1TrafficGlideLeft {
+  0% {
+    transform: translate3d(1600px, 0, 0);
+    opacity: 0;
+  }
+  6% {
+    opacity: 0.65;
+  }
+  92% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(-160px, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes k1PedestrianWalk {
+  0% {
+    transform: translate3d(-80px, 0, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.58;
+  }
+  50% {
+    transform: translate3d(260px, -1.5px, 0);
+    opacity: 0.64;
+  }
+  90% {
+    opacity: 0.54;
+  }
+  100% {
+    transform: translate3d(620px, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes k1RoadSheen {
+  0%, 100% {
+    opacity: 0.25;
+    transform: translate3d(-3%, 0, 0);
+  }
+  50% {
+    opacity: 0.62;
+    transform: translate3d(3%, 0, 0);
+  }
+}
+
+@keyframes k1FireflyFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.9);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(14px, -18px, 0) scale(1.25);
+    opacity: 0.92;
+  }
+}
+
 .k1-animate-page {
-  animation: k1FadeSlideUp 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: k1FadeIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .k1-animate-card {
-  animation: k1FadeSlideUp 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: k1FadeSlideUp 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .k1-animate-modal {
@@ -130,17 +533,221 @@
 }
 
 .k1-route-line {
-  stroke-dasharray: 1000;
-  animation: k1RouteDraw 850ms ease-out forwards;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-/* Respect Reduced Motion Accessibility */
+.k1-celestial-float {
+  animation: k1WatercolourFloat 7s ease-in-out infinite;
+}
+
+.k1-ink-draw {
+  stroke-dasharray: 620;
+  stroke-dashoffset: 620;
+  animation: k1InkDraw 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.k1-ink-draw-delayed {
+  stroke-dasharray: 620;
+  stroke-dashoffset: 620;
+  animation: k1InkDraw 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.35s forwards;
+}
+
+.k1-fill-settle {
+  animation: k1FillSettle 1.4s ease-out 0.3s both;
+}
+
+.k1-street-photo {
+  transition:
+    opacity 1800ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 6800ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    filter 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.k1-street-scrim {
+  transition: background 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease;
+}
+
+.k1-cloud-slow {
+  animation: k1CloudDriftSlow 28s ease-in-out infinite;
+}
+
+.k1-cloud-wide {
+  animation: k1CloudDriftWide 34s ease-in-out infinite;
+}
+
+.k1-birds-glide {
+  animation: k1BirdsGlide 26s linear infinite;
+}
+
+.k1-wing-flap {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: k1WingFlap 0.65s ease-in-out infinite;
+}
+
+.k1-ripple-shift {
+  animation: k1RippleShift 6.5s ease-in-out infinite;
+}
+
+.k1-branch-sway {
+  transform-origin: 650px 0px;
+  animation: k1BranchSway 7.5s ease-in-out infinite;
+}
+
+.k1-lamp-sway {
+  transform-origin: 56px 50px;
+  animation: k1LampSway 6.2s ease-in-out infinite;
+}
+
+.k1-lantern-pulse {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: k1LanternPulse 4.6s ease-in-out infinite;
+}
+
+.k1-sun-glow {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: k1SunGlow 6.8s ease-in-out infinite;
+}
+
+.k1-star-twinkle {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: k1StarTwinkle 4.4s ease-in-out infinite;
+}
+
+.k1-petal-drift {
+  animation: k1PetalDrift 11s ease-in-out infinite;
+}
+
+.k1-wash-breathe {
+  animation: k1WashBreathe 18s ease-in-out infinite;
+}
+
+.k1-sunbeam-shift {
+  transform-origin: top right;
+  animation: k1SunbeamShift 12s ease-in-out infinite;
+}
+
+.k1-tree-sway {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: k1TreeSway 8.5s ease-in-out infinite;
+}
+
+.k1-traffic-right {
+  animation: k1TrafficGlideRight 28s linear infinite;
+}
+
+.k1-traffic-left {
+  animation: k1TrafficGlideLeft 34s linear infinite;
+}
+
+.k1-pedestrian-walk {
+  animation: k1PedestrianWalk 42s linear infinite;
+}
+
+.k1-road-sheen {
+  animation: k1RoadSheen 9s ease-in-out infinite;
+}
+
+.k1-firefly-float {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: k1FireflyFloat 7.2s ease-in-out infinite;
+}
+
+.k1-paused,
+.k1-paused * {
+  animation-play-state: paused !important;
+}
+
+/* Smooth, flicker-free whole-page Cream <-> Midnight View Transition + CSS transition fallback */
+html,
+body,
+.k1-paper-canvas,
+header,
+footer,
+aside,
+main section,
+[data-testid="journey-companion-hud"],
+.rounded-3xl,
+.rounded-2xl {
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: 450ms, 380ms, 420ms, 450ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-testid="header-official-logo"],
+[data-testid="footer-official-logo"] {
+  transition: filter 450ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+.k1-sunbeam-shift,
+.k1-wash-breathe {
+  transition: background 450ms cubic-bezier(0.22, 1, 0.36, 1), opacity 450ms ease;
+}
+
+/* Snapshot guard: prevent CSS transitions from holding the new snapshot on old colors */
+html.k1-vt-running,
+html.k1-vt-running * {
+  transition: none !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
   .k1-animate-page,
   .k1-animate-card,
   .k1-animate-modal,
-  .k1-route-line {
+  .k1-route-line,
+  .k1-celestial-float,
+  .k1-ink-draw,
+  .k1-ink-draw-delayed,
+  .k1-fill-settle,
+  .k1-street-photo {
+    transition-duration: 0.01ms !important;
+  }
+  .k1-cloud-slow,
+  .k1-cloud-wide,
+  .k1-birds-glide,
+  .k1-wing-flap,
+  .k1-ripple-shift,
+  .k1-branch-sway,
+  .k1-lamp-sway,
+  .k1-lantern-pulse,
+  .k1-sun-glow,
+  .k1-star-twinkle,
+  .k1-petal-drift,
+  .k1-wash-breathe,
+  .k1-sunbeam-shift,
+  .k1-tree-sway,
+  .k1-traffic-right,
+  .k1-traffic-left,
+  .k1-pedestrian-walk,
+  .k1-road-sheen,
+  .k1-firefly-float {
     animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
   }
   * {
     transition-duration: 0.01ms !important;

@@ -1,0 +1,1313 @@
+{
+  "meta": {
+    "source": "Metro Railway Kolkata (mtp.indianrailways.gov.in) & OpenStreetMap Station Coordinates",
+    "last_verified": "2026-11-26",
+    "total_operational_stations": 57,
+    "total_operational_lines": 5,
+    "fare_slabs": {
+      "blue_line": [
+        {
+          "max_km": 2.0,
+          "fare_inr": 5
+        },
+        {
+          "max_km": 5.0,
+          "fare_inr": 10
+        },
+        {
+          "max_km": 10.0,
+          "fare_inr": 15
+        },
+        {
+          "max_km": 20.0,
+          "fare_inr": 20
+        },
+        {
+          "max_km": 999.0,
+          "fare_inr": 25
+        }
+      ],
+      "green_line": [
+        {
+          "max_km": 2.0,
+          "fare_inr": 5
+        },
+        {
+          "max_km": 5.0,
+          "fare_inr": 10
+        },
+        {
+          "max_km": 10.0,
+          "fare_inr": 20
+        },
+        {
+          "max_km": 999.0,
+          "fare_inr": 30
+        }
+      ],
+      "orange_line": [
+        {
+          "max_km": 2.0,
+          "fare_inr": 5
+        },
+        {
+          "max_km": 5.0,
+          "fare_inr": 10
+        },
+        {
+          "max_km": 10.0,
+          "fare_inr": 20
+        },
+        {
+          "max_km": 999.0,
+          "fare_inr": 30
+        }
+      ],
+      "purple_line": [
+        {
+          "max_km": 2.0,
+          "fare_inr": 5
+        },
+        {
+          "max_km": 5.0,
+          "fare_inr": 10
+        },
+        {
+          "max_km": 10.0,
+          "fare_inr": 20
+        },
+        {
+          "max_km": 999.0,
+          "fare_inr": 30
+        }
+      ],
+      "yellow_line": [
+        {
+          "max_km": 2.0,
+          "fare_inr": 5
+        },
+        {
+          "max_km": 5.0,
+          "fare_inr": 10
+        },
+        {
+          "max_km": 10.0,
+          "fare_inr": 20
+        },
+        {
+          "max_km": 999.0,
+          "fare_inr": 30
+        }
+      ]
+    },
+    "smart_card_discount_note": "~10% discount on Smart Card vs single-journey Token/QR fare (excluding minimum ₹5 slab)."
+  },
+  "lines": [
+    {
+      "line_id": "blue_line_metro",
+      "name": "Blue Line Metro (North-South Corridor)",
+      "short_name": "Blue Line",
+      "color": "#1d4ed8",
+      "status": "OPERATIONAL",
+      "frequency_min": 6,
+      "fare_scheme": "blue_line",
+      "speed_kmh": 34.0,
+      "dwell_min_per_stop": 0.45,
+      "status_note": "Operational Dakshineswar to Shahid Khudiram. Kavi Subhash (Blue Line) platform is temporarily suspended for reconstruction; Orange Line Kavi Subhash remains active.",
+      "station_ids": [
+        "blue_dakshineswar",
+        "blue_baranagar",
+        "blue_noapara",
+        "blue_dum_dum",
+        "blue_belgachia",
+        "blue_shyambazar",
+        "blue_shobhabazar_sutanuti",
+        "blue_girish_park",
+        "blue_mg_road",
+        "blue_central",
+        "blue_chandni_chowk",
+        "blue_esplanade",
+        "blue_park_street",
+        "blue_maidan",
+        "blue_rabindra_sadan",
+        "blue_netaji_bhavan",
+        "blue_jatin_das_park",
+        "blue_kalighat",
+        "blue_rabindra_sarobar",
+        "blue_mahanayak_uttam_kumar",
+        "blue_netaji",
+        "blue_masterda_surya_sen",
+        "blue_gitanjali",
+        "blue_kavi_nazrul",
+        "blue_shahid_khudiram"
+      ],
+      "termini": {
+        "forward": "Shahid Khudiram Metro Station",
+        "backward": "Dakshineswar Metro Station"
+      },
+      "suspended_stations": [
+        {
+          "id": "blue_kavi_subhash_closed",
+          "name": "Kavi Subhash Metro Station (Blue Line)",
+          "lat": 22.47217,
+          "lng": 88.397961,
+          "note": "Temporarily suspended since Jul 28, 2025 for platform reconstruction; board/alight at Shahid Khudiram on Blue Line or use Kavi Subhash on Orange Line."
+        }
+      ]
+    },
+    {
+      "line_id": "green_line_metro",
+      "name": "Green Line Metro (East-West Corridor)",
+      "short_name": "Green Line",
+      "color": "#15803d",
+      "status": "OPERATIONAL",
+      "frequency_min": 10,
+      "fare_scheme": "green_line",
+      "speed_kmh": 36.0,
+      "dwell_min_per_stop": 0.45,
+      "status_note": "Full Howrah Maidan to Salt Lake Sector V corridor operational (Esplanade–Sealdah tunnel opened Aug 22, 2025).",
+      "station_ids": [
+        "green_howrah_maidan",
+        "green_howrah",
+        "green_mahakaran",
+        "green_esplanade",
+        "green_sealdah",
+        "green_phoolbagan",
+        "green_salt_lake_stadium",
+        "green_bengal_chemical",
+        "green_city_centre",
+        "green_central_park",
+        "green_karunamoyee",
+        "green_sector_v"
+      ],
+      "termini": {
+        "forward": "Salt Lake Sector V Metro Station",
+        "backward": "Howrah Maidan Metro Station"
+      },
+      "suspended_stations": []
+    },
+    {
+      "line_id": "orange_line_metro",
+      "name": "Orange Line Metro (New Garia–EM Bypass)",
+      "short_name": "Orange Line",
+      "color": "#ea580c",
+      "status": "OPERATIONAL",
+      "frequency_min": 18,
+      "fare_scheme": "orange_line",
+      "speed_kmh": 34.0,
+      "dwell_min_per_stop": 0.5,
+      "status_note": "Operational between Kavi Subhash and Beleghata (9 stations). Northern extension toward Sector V/Airport remains under construction.",
+      "station_ids": [
+        "orange_kavi_subhash",
+        "orange_satyajit_ray",
+        "orange_jyotirindra_nandi",
+        "orange_kavi_sukanta",
+        "orange_hemanta_mukhopadhyay",
+        "orange_vip_bazar",
+        "orange_ritwik_ghatak",
+        "orange_barun_sengupta",
+        "orange_beleghata"
+      ],
+      "termini": {
+        "forward": "Beleghata Metro Station",
+        "backward": "Kavi Subhash Metro Station (Orange Line)"
+      },
+      "suspended_stations": []
+    },
+    {
+      "line_id": "purple_line_metro",
+      "name": "Purple Line Metro (Joka–Majerhat)",
+      "short_name": "Purple Line",
+      "color": "#7e22ce",
+      "status": "OPERATIONAL",
+      "frequency_min": 20,
+      "fare_scheme": "purple_line",
+      "speed_kmh": 32.0,
+      "dwell_min_per_stop": 0.5,
+      "status_note": "Operational between Joka and Majerhat (7 stations). Extension north to Park Street/Esplanade is not yet open.",
+      "station_ids": [
+        "purple_joka",
+        "purple_thakurpukur",
+        "purple_sakher_bazar",
+        "purple_behala_chowrasta",
+        "purple_behala_bazar",
+        "purple_taratala",
+        "purple_majerhat"
+      ],
+      "termini": {
+        "forward": "Majerhat Metro Station",
+        "backward": "Joka Metro Station"
+      },
+      "suspended_stations": []
+    },
+    {
+      "line_id": "yellow_line_metro",
+      "name": "Yellow Line Metro (Noapara–Airport)",
+      "short_name": "Yellow Line",
+      "color": "#ca8a04",
+      "status": "OPERATIONAL",
+      "frequency_min": 15,
+      "fare_scheme": "yellow_line",
+      "speed_kmh": 35.0,
+      "dwell_min_per_stop": 0.45,
+      "status_note": "Operational between Noapara and Jai Hind (Kolkata Airport) (4 stations); connects directly to Blue Line at Noapara.",
+      "station_ids": [
+        "yellow_noapara",
+        "yellow_dum_dum_cantt",
+        "yellow_jessore_road",
+        "yellow_jai_hind"
+      ],
+      "termini": {
+        "forward": "Jai Hind (Airport) Metro Station",
+        "backward": "Noapara Metro Station (Yellow Line)"
+      },
+      "suspended_stations": []
+    }
+  ],
+  "stations": {
+    "blue_dakshineswar": {
+      "id": "blue_dakshineswar",
+      "name": "Dakshineswar Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.654032,
+      "lng": 88.363753,
+      "zone": "North Kolkata & Airport",
+      "order": 0,
+      "km_from_start": 0.0,
+      "aliases": [
+        "Dakshineswar",
+        "Dakshineswar Kali Temple"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_baranagar": {
+      "id": "blue_baranagar",
+      "name": "Baranagar Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.653077,
+      "lng": 88.380596,
+      "zone": "North Kolkata & Airport",
+      "order": 1,
+      "km_from_start": 1.87,
+      "aliases": [
+        "Baranagar",
+        "Dunlop"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_noapara": {
+      "id": "blue_noapara",
+      "name": "Noapara Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.639842,
+      "lng": 88.394134,
+      "zone": "North Kolkata & Airport",
+      "order": 2,
+      "km_from_start": 4.06,
+      "aliases": [
+        "Noapara",
+        "Yellow Line Interchange"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_dum_dum": {
+      "id": "blue_dum_dum",
+      "name": "Dum Dum Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.621114,
+      "lng": 88.392897,
+      "zone": "North Kolkata & Airport",
+      "order": 3,
+      "km_from_start": 6.31,
+      "aliases": [
+        "Dum Dum Junction",
+        "Sinthee"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_belgachia": {
+      "id": "blue_belgachia",
+      "name": "Belgachhia Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.605924,
+      "lng": 88.386391,
+      "zone": "North Kolkata",
+      "order": 4,
+      "km_from_start": 8.27,
+      "aliases": [
+        "Belgachia",
+        "R.G. Kar Hospital"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_shyambazar": {
+      "id": "blue_shyambazar",
+      "name": "Shyambazar Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.601335,
+      "lng": 88.372497,
+      "zone": "North Kolkata",
+      "order": 5,
+      "km_from_start": 9.91,
+      "aliases": [
+        "Shyambazar",
+        "Five Point Crossing",
+        "Baghbazar"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_shobhabazar_sutanuti": {
+      "id": "blue_shobhabazar_sutanuti",
+      "name": "Shobhabazar Sutanuti Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.595881,
+      "lng": 88.3652,
+      "zone": "North Kolkata",
+      "order": 6,
+      "km_from_start": 10.95,
+      "aliases": [
+        "Shobhabazar",
+        "Hatibagan"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_girish_park": {
+      "id": "blue_girish_park",
+      "name": "Girish Park Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.587145,
+      "lng": 88.362942,
+      "zone": "North Kolkata",
+      "order": 7,
+      "km_from_start": 12.03,
+      "aliases": [
+        "Girish Park",
+        "Jorasanko"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_mg_road": {
+      "id": "blue_mg_road",
+      "name": "Mahatma Gandhi Road Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.580921,
+      "lng": 88.361327,
+      "zone": "Central Kolkata",
+      "order": 8,
+      "km_from_start": 12.79,
+      "aliases": [
+        "MG Road",
+        "Burrabazar",
+        "College Street West"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_central": {
+      "id": "blue_central",
+      "name": "Central Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.572486,
+      "lng": 88.358743,
+      "zone": "Central Kolkata",
+      "order": 9,
+      "km_from_start": 13.85,
+      "aliases": [
+        "Central Avenue",
+        "Bowbazar",
+        "Medical College"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_chandni_chowk": {
+      "id": "blue_chandni_chowk",
+      "name": "Chandni Chowk Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.567012,
+      "lng": 88.354158,
+      "zone": "Central Kolkata",
+      "order": 10,
+      "km_from_start": 14.68,
+      "aliases": [
+        "Chandni Chowk",
+        "Sabir Market"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_esplanade": {
+      "id": "blue_esplanade",
+      "name": "Esplanade Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.563614,
+      "lng": 88.35121,
+      "zone": "Central Kolkata",
+      "order": 11,
+      "km_from_start": 15.2,
+      "aliases": [
+        "Esplanade",
+        "Dharmatala",
+        "BBD Bagh",
+        "Green Line Interchange"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_park_street": {
+      "id": "blue_park_street",
+      "name": "Park Street Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.555159,
+      "lng": 88.350117,
+      "zone": "Central Kolkata",
+      "order": 12,
+      "km_from_start": 16.22,
+      "aliases": [
+        "Park Street",
+        "Indian Museum",
+        "Chowringhee"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_maidan": {
+      "id": "blue_maidan",
+      "name": "Maidan Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.549467,
+      "lng": 88.348788,
+      "zone": "Central Kolkata",
+      "order": 13,
+      "km_from_start": 16.92,
+      "aliases": [
+        "Maidan",
+        "Victoria Memorial North Gate",
+        "Brigade Parade Ground"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_rabindra_sadan": {
+      "id": "blue_rabindra_sadan",
+      "name": "Rabindra Sadan Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.54149,
+      "lng": 88.347349,
+      "zone": "Central Kolkata",
+      "order": 14,
+      "km_from_start": 17.89,
+      "aliases": [
+        "Rabindra Sadan",
+        "Victoria Memorial South Gate",
+        "Exide More",
+        "Nandan"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_netaji_bhavan": {
+      "id": "blue_netaji_bhavan",
+      "name": "Netaji Bhavan Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.533182,
+      "lng": 88.345927,
+      "zone": "Central Kolkata",
+      "order": 15,
+      "km_from_start": 18.9,
+      "aliases": [
+        "Netaji Bhavan",
+        "Bhowanipore",
+        "Paddapukur"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_jatin_das_park": {
+      "id": "blue_jatin_das_park",
+      "name": "Jatin Das Park Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.524154,
+      "lng": 88.346473,
+      "zone": "South Kolkata",
+      "order": 16,
+      "km_from_start": 19.99,
+      "aliases": [
+        "Jatin Das Park",
+        "Hazra More"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_kalighat": {
+      "id": "blue_kalighat",
+      "name": "Kalighat Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.516875,
+      "lng": 88.345845,
+      "zone": "South Kolkata",
+      "order": 17,
+      "km_from_start": 20.87,
+      "aliases": [
+        "Kalighat",
+        "Rashbehari Crossing",
+        "Kalighat Temple"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_rabindra_sarobar": {
+      "id": "blue_rabindra_sarobar",
+      "name": "Rabindra Sarobar Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.507222,
+      "lng": 88.345494,
+      "zone": "South Kolkata",
+      "order": 18,
+      "km_from_start": 22.03,
+      "aliases": [
+        "Rabindra Sarobar",
+        "Tollygunge Lake",
+        "Mudiali"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_mahanayak_uttam_kumar": {
+      "id": "blue_mahanayak_uttam_kumar",
+      "name": "Mahanayak Uttam Kumar (Tollygunge) Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.494769,
+      "lng": 88.345088,
+      "zone": "South Kolkata",
+      "order": 19,
+      "km_from_start": 23.52,
+      "aliases": [
+        "Tollygunge",
+        "Tollygunge Tram Depot",
+        "ITCF"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_netaji": {
+      "id": "blue_netaji",
+      "name": "Netaji (Kudghat) Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.480993,
+      "lng": 88.346,
+      "zone": "South Kolkata",
+      "order": 20,
+      "km_from_start": 25.18,
+      "aliases": [
+        "Kudghat",
+        "Netaji Nagar"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_masterda_surya_sen": {
+      "id": "blue_masterda_surya_sen",
+      "name": "Masterda Surya Sen (Bansdroni) Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.4735,
+      "lng": 88.3609,
+      "zone": "South Kolkata",
+      "order": 21,
+      "km_from_start": 27.06,
+      "aliases": [
+        "Bansdroni",
+        "Masterda Surya Sen"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_gitanjali": {
+      "id": "blue_gitanjali",
+      "name": "Gitanjali (Naktala) Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.4694,
+      "lng": 88.37,
+      "zone": "South Kolkata",
+      "order": 22,
+      "km_from_start": 28.19,
+      "aliases": [
+        "Naktala",
+        "Gitanjali"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_kavi_nazrul": {
+      "id": "blue_kavi_nazrul",
+      "name": "Kavi Nazrul (Garia Bazar) Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.46425,
+      "lng": 88.38046,
+      "zone": "South Kolkata",
+      "order": 23,
+      "km_from_start": 29.5,
+      "aliases": [
+        "Garia Bazar",
+        "Kavi Nazrul"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "blue_shahid_khudiram": {
+      "id": "blue_shahid_khudiram",
+      "name": "Shahid Khudiram Metro Station",
+      "line_id": "blue_line_metro",
+      "line_name": "Blue Line Metro (North-South Corridor)",
+      "short_line": "Blue Line",
+      "lat": 22.465985,
+      "lng": 88.391541,
+      "zone": "South Kolkata",
+      "order": 24,
+      "km_from_start": 30.75,
+      "aliases": [
+        "Shahid Khudiram",
+        "Garia More",
+        "Briji",
+        "Dhalai Bridge"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_howrah_maidan": {
+      "id": "green_howrah_maidan",
+      "name": "Howrah Maidan Metro Station",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.583874,
+      "lng": 88.334025,
+      "zone": "Howrah",
+      "order": 0,
+      "km_from_start": 0.0,
+      "aliases": [
+        "Howrah Maidan"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_howrah": {
+      "id": "green_howrah",
+      "name": "Howrah Metro Station",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.583048,
+      "lng": 88.340728,
+      "zone": "Howrah",
+      "order": 1,
+      "km_from_start": 0.75,
+      "aliases": [
+        "Howrah Junction",
+        "Howrah Railway Station"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_mahakaran": {
+      "id": "green_mahakaran",
+      "name": "Mahakaran Metro Station",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.572049,
+      "lng": 88.35055,
+      "zone": "Central Kolkata",
+      "order": 2,
+      "km_from_start": 2.46,
+      "aliases": [
+        "BBD Bagh",
+        "Dalhousie",
+        "Writers Building",
+        "Fairlie Place"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_esplanade": {
+      "id": "green_esplanade",
+      "name": "Esplanade Metro Station (Green Line)",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.564508,
+      "lng": 88.349876,
+      "zone": "Central Kolkata",
+      "order": 3,
+      "km_from_start": 3.37,
+      "aliases": [
+        "Esplanade",
+        "Blue Line Interchange",
+        "New Market"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_sealdah": {
+      "id": "green_sealdah",
+      "name": "Sealdah Metro Station",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.566606,
+      "lng": 88.369782,
+      "zone": "Central Kolkata",
+      "order": 4,
+      "km_from_start": 5.59,
+      "aliases": [
+        "Sealdah Railway Station",
+        "NRS Medical College"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_phoolbagan": {
+      "id": "green_phoolbagan",
+      "name": "Phoolbagan Metro Station",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.572127,
+      "lng": 88.390241,
+      "zone": "Central Kolkata",
+      "order": 5,
+      "km_from_start": 7.96,
+      "aliases": [
+        "Phoolbagan",
+        "Kankurgachi"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_salt_lake_stadium": {
+      "id": "green_salt_lake_stadium",
+      "name": "Salt Lake Stadium Metro Station",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.573111,
+      "lng": 88.403089,
+      "zone": "Salt Lake",
+      "order": 6,
+      "km_from_start": 9.39,
+      "aliases": [
+        "Yuva Bharati Krirangan",
+        "Kadapara"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_bengal_chemical": {
+      "id": "green_bengal_chemical",
+      "name": "Bengal Chemical Metro Station",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.580067,
+      "lng": 88.401296,
+      "zone": "Salt Lake",
+      "order": 7,
+      "km_from_start": 10.24,
+      "aliases": [
+        "Bengal Chemical",
+        "Mani Square"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_city_centre": {
+      "id": "green_city_centre",
+      "name": "City Centre Metro Station",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.587099,
+      "lng": 88.407891,
+      "zone": "Salt Lake",
+      "order": 8,
+      "km_from_start": 11.36,
+      "aliases": [
+        "City Centre 1",
+        "Salt Lake"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_central_park": {
+      "id": "green_central_park",
+      "name": "Central Park Metro Station",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.590474,
+      "lng": 88.415625,
+      "zone": "Salt Lake",
+      "order": 9,
+      "km_from_start": 12.31,
+      "aliases": [
+        "Central Park",
+        "Bikash Bhavan"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_karunamoyee": {
+      "id": "green_karunamoyee",
+      "name": "Karunamoyee Metro Station",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.58638,
+      "lng": 88.421531,
+      "zone": "Salt Lake",
+      "order": 10,
+      "km_from_start": 13.13,
+      "aliases": [
+        "Karunamoyee",
+        "International Bus Terminus",
+        "Mayukh Bhavan"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "green_sector_v": {
+      "id": "green_sector_v",
+      "name": "Salt Lake Sector V Metro Station",
+      "line_id": "green_line_metro",
+      "line_name": "Green Line Metro (East-West Corridor)",
+      "short_line": "Green Line",
+      "lat": 22.580943,
+      "lng": 88.429087,
+      "zone": "Salt Lake",
+      "order": 11,
+      "km_from_start": 14.19,
+      "aliases": [
+        "Sector V IT Park",
+        "College More",
+        "Wipro",
+        "Webel"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "orange_kavi_subhash": {
+      "id": "orange_kavi_subhash",
+      "name": "Kavi Subhash Metro Station (Orange Line)",
+      "line_id": "orange_line_metro",
+      "line_name": "Orange Line Metro (New Garia–EM Bypass)",
+      "short_line": "Orange Line",
+      "lat": 22.471109,
+      "lng": 88.398099,
+      "zone": "South Kolkata",
+      "order": 0,
+      "km_from_start": 0.0,
+      "aliases": [
+        "New Garia",
+        "Kavi Subhash Railway Station"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "orange_satyajit_ray": {
+      "id": "orange_satyajit_ray",
+      "name": "Satyajit Ray Metro Station",
+      "line_id": "orange_line_metro",
+      "line_name": "Orange Line Metro (New Garia–EM Bypass)",
+      "short_line": "Orange Line",
+      "lat": 22.484678,
+      "lng": 88.392645,
+      "zone": "South Kolkata",
+      "order": 1,
+      "km_from_start": 1.74,
+      "aliases": [
+        "Hiland Park",
+        "Peerless Hospital",
+        "Chak Garia"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "orange_jyotirindra_nandi": {
+      "id": "orange_jyotirindra_nandi",
+      "name": "Jyotirindra Nandi Metro Station",
+      "line_id": "orange_line_metro",
+      "line_name": "Orange Line Metro (New Garia–EM Bypass)",
+      "short_line": "Orange Line",
+      "lat": 22.495626,
+      "lng": 88.398449,
+      "zone": "South Kolkata",
+      "order": 2,
+      "km_from_start": 3.2,
+      "aliases": [
+        "Ajoy Nagar",
+        "Mukundapur",
+        "Metro Cash & Carry"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "orange_kavi_sukanta": {
+      "id": "orange_kavi_sukanta",
+      "name": "Kavi Sukanta Metro Station",
+      "line_id": "orange_line_metro",
+      "line_name": "Orange Line Metro (New Garia–EM Bypass)",
+      "short_line": "Orange Line",
+      "lat": 22.505302,
+      "lng": 88.400996,
+      "zone": "South Kolkata",
+      "order": 3,
+      "km_from_start": 4.4,
+      "aliases": [
+        "Kalikapur",
+        "Abishikta"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "orange_hemanta_mukhopadhyay": {
+      "id": "orange_hemanta_mukhopadhyay",
+      "name": "Hemanta Mukhopadhyay (Ruby) Metro Station",
+      "line_id": "orange_line_metro",
+      "line_name": "Orange Line Metro (New Garia–EM Bypass)",
+      "short_line": "Orange Line",
+      "lat": 22.514851,
+      "lng": 88.401428,
+      "zone": "South Kolkata",
+      "order": 4,
+      "km_from_start": 5.55,
+      "aliases": [
+        "Ruby Hospital Crossing",
+        "Acropolis Mall",
+        "Kasba"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "orange_vip_bazar": {
+      "id": "orange_vip_bazar",
+      "name": "VIP Bazar Metro Station",
+      "line_id": "orange_line_metro",
+      "line_name": "Orange Line Metro (New Garia–EM Bypass)",
+      "short_line": "Orange Line",
+      "lat": 22.524685,
+      "lng": 88.396233,
+      "zone": "South Kolkata",
+      "order": 5,
+      "km_from_start": 6.86,
+      "aliases": [
+        "VIP Bazar",
+        "Tagore Park"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "orange_ritwik_ghatak": {
+      "id": "orange_ritwik_ghatak",
+      "name": "Ritwik Ghatak Metro Station",
+      "line_id": "orange_line_metro",
+      "line_name": "Orange Line Metro (New Garia–EM Bypass)",
+      "short_line": "Orange Line",
+      "lat": 22.532999,
+      "lng": 88.396419,
+      "zone": "Central Kolkata",
+      "order": 6,
+      "km_from_start": 7.86,
+      "aliases": [
+        "Bantala More",
+        "Science City South"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "orange_barun_sengupta": {
+      "id": "orange_barun_sengupta",
+      "name": "Barun Sengupta Metro Station",
+      "line_id": "orange_line_metro",
+      "line_name": "Orange Line Metro (New Garia–EM Bypass)",
+      "short_line": "Orange Line",
+      "lat": 22.543807,
+      "lng": 88.399276,
+      "zone": "Central Kolkata",
+      "order": 7,
+      "km_from_start": 9.19,
+      "aliases": [
+        "Science City",
+        "Topsia",
+        "Mirania"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "orange_beleghata": {
+      "id": "orange_beleghata",
+      "name": "Beleghata Metro Station",
+      "line_id": "orange_line_metro",
+      "line_name": "Orange Line Metro (New Garia–EM Bypass)",
+      "short_line": "Orange Line",
+      "lat": 22.550708,
+      "lng": 88.403985,
+      "zone": "Central Kolkata",
+      "order": 8,
+      "km_from_start": 10.17,
+      "aliases": [
+        "Beleghata",
+        "Metropolitan",
+        "Chingrighata South"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "purple_joka": {
+      "id": "purple_joka",
+      "name": "Joka Metro Station",
+      "line_id": "purple_line_metro",
+      "line_name": "Purple Line Metro (Joka–Majerhat)",
+      "short_line": "Purple Line",
+      "lat": 22.452347,
+      "lng": 88.301824,
+      "zone": "Howrah",
+      "order": 0,
+      "km_from_start": 0.0,
+      "aliases": [
+        "Joka",
+        "IIM Calcutta",
+        "Diamond Harbour Road"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "purple_thakurpukur": {
+      "id": "purple_thakurpukur",
+      "name": "Thakurpukur Metro Station",
+      "line_id": "purple_line_metro",
+      "line_name": "Purple Line Metro (Joka–Majerhat)",
+      "short_line": "Purple Line",
+      "lat": 22.464368,
+      "lng": 88.307532,
+      "zone": "Howrah",
+      "order": 1,
+      "km_from_start": 1.58,
+      "aliases": [
+        "Thakurpukur Bazar"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "purple_sakher_bazar": {
+      "id": "purple_sakher_bazar",
+      "name": "Sakher Bazar Metro Station",
+      "line_id": "purple_line_metro",
+      "line_name": "Purple Line Metro (Joka–Majerhat)",
+      "short_line": "Purple Line",
+      "lat": 22.474853,
+      "lng": 88.309959,
+      "zone": "Howrah",
+      "order": 2,
+      "km_from_start": 2.86,
+      "aliases": [
+        "Sakher Bazar",
+        "Silpara"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "purple_behala_chowrasta": {
+      "id": "purple_behala_chowrasta",
+      "name": "Behala Chowrasta Metro Station",
+      "line_id": "purple_line_metro",
+      "line_name": "Purple Line Metro (Joka–Majerhat)",
+      "short_line": "Purple Line",
+      "lat": 22.487355,
+      "lng": 88.313379,
+      "zone": "Howrah",
+      "order": 3,
+      "km_from_start": 4.41,
+      "aliases": [
+        "Behala Chowrasta",
+        "James Long Sarani"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "purple_behala_bazar": {
+      "id": "purple_behala_bazar",
+      "name": "Behala Bazar Metro Station",
+      "line_id": "purple_line_metro",
+      "line_name": "Purple Line Metro (Joka–Majerhat)",
+      "short_line": "Purple Line",
+      "lat": 22.498759,
+      "lng": 88.317387,
+      "zone": "Howrah",
+      "order": 4,
+      "km_from_start": 5.85,
+      "aliases": [
+        "Behala Bazar",
+        "Tram Depot"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "purple_taratala": {
+      "id": "purple_taratala",
+      "name": "Taratala Metro Station",
+      "line_id": "purple_line_metro",
+      "line_name": "Purple Line Metro (Joka–Majerhat)",
+      "short_line": "Purple Line",
+      "lat": 22.507686,
+      "lng": 88.320384,
+      "zone": "Howrah",
+      "order": 5,
+      "km_from_start": 6.98,
+      "aliases": [
+        "Taratala",
+        "Brace Bridge"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "purple_majerhat": {
+      "id": "purple_majerhat",
+      "name": "Majerhat Metro Station",
+      "line_id": "purple_line_metro",
+      "line_name": "Purple Line Metro (Joka–Majerhat)",
+      "short_line": "Purple Line",
+      "lat": 22.519147,
+      "lng": 88.323656,
+      "zone": "Howrah",
+      "order": 6,
+      "km_from_start": 8.4,
+      "aliases": [
+        "Majerhat Railway Station",
+        "New Alipore West"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "yellow_noapara": {
+      "id": "yellow_noapara",
+      "name": "Noapara Metro Station (Yellow Line)",
+      "line_id": "yellow_line_metro",
+      "line_name": "Yellow Line Metro (Noapara–Airport)",
+      "short_line": "Yellow Line",
+      "lat": 22.639842,
+      "lng": 88.394134,
+      "zone": "North Kolkata & Airport",
+      "order": 0,
+      "km_from_start": 0.0,
+      "aliases": [
+        "Noapara",
+        "Blue Line Interchange"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "yellow_dum_dum_cantt": {
+      "id": "yellow_dum_dum_cantt",
+      "name": "Dum Dum Cantonment Metro Station",
+      "line_id": "yellow_line_metro",
+      "line_name": "Yellow Line Metro (Noapara–Airport)",
+      "short_line": "Yellow Line",
+      "lat": 22.637594,
+      "lng": 88.412162,
+      "zone": "North Kolkata & Airport",
+      "order": 1,
+      "km_from_start": 2.02,
+      "aliases": [
+        "Dum Dum Cantonment",
+        "Nagerbazar North"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "yellow_jessore_road": {
+      "id": "yellow_jessore_road",
+      "name": "Jessore Road Metro Station",
+      "line_id": "yellow_line_metro",
+      "line_name": "Yellow Line Metro (Noapara–Airport)",
+      "short_line": "Yellow Line",
+      "lat": 22.639265,
+      "lng": 88.42977,
+      "zone": "North Kolkata & Airport",
+      "order": 2,
+      "km_from_start": 3.98,
+      "aliases": [
+        "Jessore Road",
+        "Airport Gate 1 Approach"
+      ],
+      "status": "OPERATIONAL"
+    },
+    "yellow_jai_hind": {
+      "id": "yellow_jai_hind",
+      "name": "Jai Hind (Airport) Metro Station",
+      "line_id": "yellow_line_metro",
+      "line_name": "Yellow Line Metro (Noapara–Airport)",
+      "short_line": "Yellow Line",
+      "lat": 22.647306,
+      "lng": 88.437303,
+      "zone": "North Kolkata & Airport",
+      "order": 3,
+      "km_from_start": 5.25,
+      "aliases": [
+        "Netaji Subhas Chandra Bose International Airport",
+        "Airport Terminal"
+      ],
+      "status": "OPERATIONAL"
+    }
+  },
+  "interchanges": [
+    {
+      "from_station": "blue_esplanade",
+      "to_station": "green_esplanade",
+      "walk_meters": 130,
+      "walk_minutes": 3,
+      "same_system_transfer": true,
+      "note": "Underground concourse transfer between Blue Line and Green Line at Esplanade."
+    },
+    {
+      "from_station": "green_esplanade",
+      "to_station": "blue_esplanade",
+      "walk_meters": 130,
+      "walk_minutes": 3,
+      "same_system_transfer": true,
+      "note": "Underground concourse transfer between Green Line and Blue Line at Esplanade."
+    },
+    {
+      "from_station": "blue_noapara",
+      "to_station": "yellow_noapara",
+      "walk_meters": 90,
+      "walk_minutes": 2,
+      "same_system_transfer": true,
+      "note": "Station concourse interchange between Blue Line and Yellow Line (Airport corridor) at Noapara."
+    },
+    {
+      "from_station": "yellow_noapara",
+      "to_station": "blue_noapara",
+      "walk_meters": 90,
+      "walk_minutes": 2,
+      "same_system_transfer": true,
+      "note": "Station concourse interchange between Yellow Line and Blue Line at Noapara."
+    },
+    {
+      "from_station": "blue_shahid_khudiram",
+      "to_station": "orange_kavi_subhash",
+      "walk_meters": 1250,
+      "walk_minutes": 14,
+      "same_system_transfer": false,
+      "note": "Blue Line trains currently terminate at Shahid Khudiram (Kavi Subhash Blue platform under reconstruction); take 14 min surface walk/e-rickshaw (~₹10) to Kavi Subhash Orange Line."
+    },
+    {
+      "from_station": "orange_kavi_subhash",
+      "to_station": "blue_shahid_khudiram",
+      "walk_meters": 1250,
+      "walk_minutes": 14,
+      "same_system_transfer": false,
+      "note": "Direct Blue-Orange footbridge at Kavi Subhash is affected by Blue Line platform closure; transfer via Shahid Khudiram (~1.25 km road/auto link)."
+    }
+  ]
+}

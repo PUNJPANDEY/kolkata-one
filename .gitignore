@@ -3,4 +3,14 @@ dist
 .tmp
 __pycache__
 *.pyc
+*.pyo
+.pytest_cache
 .env
+.env.*
+!.env.example
+.netlify
+.DS_Store
+Thumbs.db
+*.log
+venv
+.venv
