@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Clock,
@@ -10,9 +11,12 @@ import {
   MapPin,
   Users,
   Navigation,
+  MessageSquareWarning,
 } from 'lucide-react';
 import { JourneyOption, SurroundingStop } from '../types';
 import { ModeIcon } from './ModeIcon';
+import { DataConfidenceBadge } from './DataConfidenceBadge';
+import { ReportIssueModal } from './ReportIssueModal';
 import { formatDistance } from '../services/routeProgress';
 import { formatJourneyFareDisplay, getFareStatusMeta } from '../services/fareUtils';
 
@@ -32,6 +36,7 @@ export const JourneyDetailsModal: React.FC<JourneyDetailsModalProps> = ({
   destinationFeeders = [],
 }) => {
   const [expandedLegs, setExpandedLegs] = useState<Record<string, boolean>>({});
+  const [showReportModal, setShowReportModal] = useState(false);
 
   const fareDisplay = formatJourneyFareDisplay(journey);
   const fareMeta = getFareStatusMeta(journey.fare_details?.fare_type);
@@ -40,13 +45,13 @@ export const JourneyDetailsModal: React.FC<JourneyDetailsModalProps> = ({
     setExpandedLegs((prev) => ({ ...prev, [legId]: !prev[legId] }));
   };
 
-  return (
+  const modalContent = (
     <div className="fixed inset-0 z-[1050] overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
       <div
-        className="relative w-full max-w-2xl rounded-3xl shadow-2xl border overflow-hidden flex flex-col max-h-[90dvh] k1-animate-modal"
+        className="relative w-full max-w-2xl rounded-3xl shadow-2xl border overflow-hidden flex flex-col max-h-[90dvh] k1-overlay-surface k1-animate-modal"
         style={{
-          backgroundColor: 'var(--k1-bg-surface)',
-          borderColor: 'var(--k1-border)',
+          backgroundColor: 'var(--k1-bg-overlay)',
+          borderColor: 'var(--k1-border-strong)',
           color: 'var(--k1-text-primary)',
         }}
       >
@@ -99,15 +104,14 @@ export const JourneyDetailsModal: React.FC<JourneyDetailsModalProps> = ({
               <Clock className="w-3.5 h-3.5" style={{ color: 'var(--k1-primary)' }} />
               {journey.total_duration_minutes} min
             </span>
-            <span className="flex items-center gap-1" style={{ color: fareMeta.textColor }}>
+            <span className="flex items-center gap-1.5" style={{ color: fareMeta.textColor }}>
               <IndianRupee className="w-3.5 h-3.5" />
               {fareDisplay}
-              <span
-                className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
-                style={{ backgroundColor: fareMeta.bgColor, color: fareMeta.textColor }}
-              >
-                {fareMeta.label}
-              </span>
+              <DataConfidenceBadge
+                fareDetails={journey.fare_details}
+                dataConfidenceText={journey.data_confidence}
+                compact
+              />
             </span>
             <span className="flex items-center gap-1" style={{ color: 'var(--k1-text-secondary)' }}>
               <Footprints className="w-3.5 h-3.5" />
@@ -146,9 +150,30 @@ export const JourneyDetailsModal: React.FC<JourneyDetailsModalProps> = ({
               Condition: {journey.fare_details.fare_conditions}
             </p>
           )}
-          <p className="text-[11px] mt-1.5" style={{ color: 'var(--k1-text-muted)' }}>
-            Spot a diverted bus stop or fare change? Report outdated routes on our OpenStreetMap / Kolkata One community channel or cross-check official Metro circulars at mtp.indianrailways.gov.in.
-          </p>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px]" style={{ color: 'var(--k1-text-muted)' }}>
+              Spot a diverted bus stop or fare change? Cross-check official Metro circulars at mtp.indianrailways.gov.in or report locally.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowReportModal(true)}
+              className="px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+              style={{
+                backgroundColor: 'var(--k1-bg-surface)',
+                borderColor: 'var(--k1-border-strong)',
+                color: 'var(--k1-primary)',
+              }}
+            >
+              <MessageSquareWarning className="w-3 h-3" />
+              <span>Report Incorrect Info</span>
+            </button>
+          </div>
+          {showReportModal && (
+            <ReportIssueModal
+              defaultLocationOrRoute={journey.title}
+              onClose={() => setShowReportModal(false)}
+            />
+          )}
         </div>
 
           <div className="space-y-4">
@@ -365,4 +390,7 @@ export const JourneyDetailsModal: React.FC<JourneyDetailsModalProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 };

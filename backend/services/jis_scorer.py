@@ -56,12 +56,15 @@ class JISScoringEngine:
             # Balanced Best Overall realism adjustments:
             # 1) Dedicated right-of-way rapid transit (Metro / Ferry) avoids surface jam variability
             if preference == "Best Overall":
+                total_dist_m = j.get("total_distance_meters", 0)
                 if "metro" in modes:
-                    jis_score += 9.0
+                    jis_score += 9.0 if total_dist_m >= 3800 else 2.0
                 elif "ferry" in modes:
                     jis_score += 5.0
                 elif "taxi" in modes:
                     jis_score -= 10.0
+                if trans == 0 and not is_unverified and modes[:1] != ["taxi"]:
+                    jis_score += 4.0
                 # Never allow an unverified generic surface bus guess to outrank verified routes
                 if is_unverified:
                     jis_score -= 14.0

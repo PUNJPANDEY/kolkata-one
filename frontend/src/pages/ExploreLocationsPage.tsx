@@ -376,7 +376,7 @@ export const ExploreLocationsPage: React.FC<ExploreLocationsPageProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-6 space-y-4 lg:sticky lg:top-20">
+        <div className="lg:col-span-6 space-y-4 lg:sticky lg:top-24 z-10 isolate">
           <MapComponent
             allLocations={filteredLocations}
             origin={activeLocation}

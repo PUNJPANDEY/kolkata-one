@@ -18,6 +18,9 @@ import {
   Route,
   ChevronDown,
   ChevronUp,
+  Bookmark,
+  MessageSquareWarning,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   Coordinates,
@@ -38,8 +41,11 @@ import { SurroundingStopsCard } from '../components/SurroundingStopsCard';
 import { FloatingNavigationHUD } from '../components/FloatingNavigationHUD';
 import { StatusBulletin } from '../components/StatusBulletin';
 import { KolkataHeroSkyline } from '../components/KolkataHeroSkyline';
+import { ReportIssueModal } from '../components/ReportIssueModal';
 import { isWithinKolkataBounds, reverseGeocodePoint } from '../services/locationService';
 import { planDynamicJourney } from '../services/routingService';
+import { getRecentJourneys, recordRecentJourney, RecentJourneyItem } from '../services/savedJourneysService';
+import { tr } from '../services/i18n';
 import { ALL_TRANSIT_MODES } from '../services/transportModes';
 import { ModeIcon } from '../components/ModeIcon';
 import { SimpleJourneyResults } from '../components/SimpleJourneyResults';
@@ -60,7 +66,7 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
   initialDestination,
   showHero = true,
 }) => {
-  const { simpleMode, isMidnight } = useKolkataTheme();
+  const { simpleMode, isMidnight, language } = useKolkataTheme();
   const [originPlace, setOriginPlace] = useState<PlacePoint | null>(initialOrigin);
   const [destPlace, setDestPlace] = useState<PlacePoint | null>(initialDestination);
   const [preference, setPreference] = useState<string>('Best Overall');
@@ -68,6 +74,9 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
   const [activeSubTab, setActiveSubTab] = useState<PlannerSubTab>('plan');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
   const [showMatrixSection, setShowMatrixSection] = useState<boolean>(false);
+  const [recentJourneys, setRecentJourneys] = useState<RecentJourneyItem[]>(() => getRecentJourneys());
+  const [bookmarkFeedback, setBookmarkFeedback] = useState<string | null>(null);
+  const [showReportModal, setShowReportModal] = useState<boolean>(false);
 
   const [loading, setLoading] = useState<boolean>(false);
   const [planResult, setPlanResult] = useState<PlanJourneyResponse | null>(null);
@@ -107,6 +116,8 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
         setPlanResult(result);
         if (result.options && result.options.length > 0) {
           setSelectedJourney(result.options[0]);
+          const nextRecent = recordRecentJourney(orig, dest);
+          setRecentJourneys(nextRecent);
         }
       } catch (err: unknown) {
         setPlanResult(null);
@@ -230,6 +241,71 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
     unavailableHighlight && (planResult?.options?.length || 0) >= 3 ? 3 : 4
   );
 
+  const handleSaveCurrentRoute = () => {
+    if (!originPlace || !destPlace) return;
+    try {
+      const key = 'kolkata_one_v2_saved_routes';
+      const raw = localStorage.getItem(key);
+      const list = raw ? JSON.parse(raw) : [];
+      const newEntry = {
+        id: `saved_${Date.now()}`,
+        name: `${originPlace.name.split(',')[0]} → ${destPlace.name.split(',')[0]}`,
+        origin: originPlace,
+        destination: destPlace,
+        note: selectedJourney ? `Preferred: ${selectedJourney.title}` : 'Saved from Planner',
+        preferredMode: selectedJourney?.primary_modes?.[0] || 'Multimodal',
+      };
+      const filtered = Array.isArray(list)
+        ? list.filter(
+            (x: { origin?: PlacePoint; destination?: PlacePoint }) =>
+              !(
+                x?.origin?.name === originPlace.name &&
+                x?.destination?.name === destPlace.name
+              )
+          )
+        : [];
+      localStorage.setItem(key, JSON.stringify([newEntry, ...filtered].slice(0, 20)));
+      setBookmarkFeedback('Saved to Bookmarks');
+      setTimeout(() => setBookmarkFeedback(null), 2600);
+    } catch {
+      setBookmarkFeedback('Could not save locally');
+    }
+  };
+
+  // Compute honest route trade-off labels only when distinct routes offer different advantages
+  const computeTradeOffTags = (opts: JourneyOption[]): Record<string, string | null> => {
+    const tags: Record<string, string | null> = {};
+    if (opts.length <= 1) return tags;
+    const minDur = Math.min(...opts.map((o) => o.total_duration_minutes));
+    const maxDur = Math.max(...opts.map((o) => o.total_duration_minutes));
+    const paidOpts = opts.filter((o) => o.total_fare_inr > 0);
+    const minPaidFare = paidOpts.length > 0 ? Math.min(...paidOpts.map((o) => o.total_fare_inr)) : 0;
+    const minTrans = Math.min(...opts.map((o) => o.total_transfers));
+    const maxTrans = Math.max(...opts.map((o) => o.total_transfers));
+
+    opts.forEach((o) => {
+      const badges: string[] = [];
+      if (paidOpts.length >= 2 && o.total_fare_inr > 0 && o.total_fare_inr === minPaidFare) {
+        badges.push('Cheapest Transit');
+      } else if (o.total_fare_inr === 0 && maxDur > minDur) {
+        badges.push('Zero Fare');
+      }
+      if (maxDur > minDur && o.total_duration_minutes === minDur) {
+        badges.push('Fastest');
+      }
+      if (maxTrans > minTrans && o.total_transfers === minTrans) {
+        badges.push('Fewest Transfers');
+      }
+      if (badges.length === 0 && o.total_transfers === 0 && o.total_walking_meters <= 350) {
+        badges.push('Most Convenient');
+      }
+      tags[o.route_id] = badges[0] || null;
+    });
+    return tags;
+  };
+
+  const tradeOffTags = computeTradeOffTags(visibleOptions);
+
   const handleSubTabSelect = (tab: PlannerSubTab) => {
     setActiveSubTab(tab);
     if (tab === 'map') {
@@ -239,7 +315,11 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-28 sm:pb-24 k1-animate-page">
+    <div
+      className={`space-y-6 k1-animate-page transition-[padding] duration-200 ${
+        navigatingJourney ? 'pb-[26rem] sm:pb-[22rem]' : 'pb-28 sm:pb-24'
+      }`}
+    >
       {/* Illustrated Kolkata Hero Composition */}
       {showHero && (
         <section className="relative pt-2 sm:pt-4">
@@ -306,9 +386,9 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
         </section>
       )}
 
-      {/* Floating Reference-Aligned Planner Bar (soft glass lets Kolkata avenue show behind edges) */}
+      {/* Floating Reference-Aligned Planner Bar (elevated z-30 so open autocomplete dropdowns never collide with results below) */}
       <section
-        className="rounded-[24px] p-4 sm:p-5 border backdrop-blur-md transition-colors"
+        className="relative z-30 rounded-[24px] p-4 sm:p-5 border k1-glass-panel transition-colors"
         style={{
           backgroundColor: 'var(--k1-bg-glass)',
           borderColor: 'var(--k1-border)',
@@ -462,7 +542,7 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
               ) : (
                 <>
                   <Search className="w-4 h-4" />
-                  <span>{simpleMode ? 'Find My Route' : 'Search Route'}</span>
+                  <span>{simpleMode ? 'Find My Route' : tr(language, 'searchRoute')}</span>
                 </>
               )}
             </button>
@@ -592,6 +672,68 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
           ))}
         </div>
 
+        {/* Recent Journeys Strip (1-tap reuse) + Quick Bookmark / Report Actions */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            {recentJourneys.length > 0 && (
+              <>
+                <span className="font-bold uppercase tracking-wider shrink-0" style={{ color: 'var(--k1-text-muted)' }}>
+                  Recent:
+                </span>
+                {recentJourneys.slice(0, 3).map((rj) => (
+                  <button
+                    key={rj.id}
+                    type="button"
+                    onClick={() => applySamplePair(rj.origin, rj.destination)}
+                    className="px-2.5 py-0.5 rounded-full border font-semibold truncate max-w-[210px] cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--k1-bg-surface)',
+                      borderColor: 'var(--k1-border)',
+                      color: 'var(--k1-text-primary)',
+                    }}
+                    title={`${rj.origin.name} → ${rj.destination.name}`}
+                  >
+                    {rj.origin.name.split(',')[0]} → {rj.destination.name.split(',')[0]}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleSaveCurrentRoute}
+              disabled={!originPlace || !destPlace}
+              data-testid="save-route-btn"
+              className="px-2.5 py-1 rounded-full border font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-45"
+              style={{
+                backgroundColor: bookmarkFeedback ? 'var(--k1-emerald-soft)' : 'var(--k1-bg-elevated)',
+                borderColor: bookmarkFeedback ? 'var(--k1-emerald)' : 'var(--k1-border)',
+                color: bookmarkFeedback ? 'var(--k1-emerald)' : 'var(--k1-text-primary)',
+              }}
+            >
+              {bookmarkFeedback ? <CheckCircle2 className="w-3 h-3" /> : <Bookmark className="w-3 h-3" style={{ color: 'var(--k1-primary)' }} />}
+              <span>{bookmarkFeedback || tr(language, 'saveRoute')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowReportModal(true)}
+              data-testid="planner-report-btn"
+              className="px-2.5 py-1 rounded-full border font-bold inline-flex items-center gap-1 cursor-pointer"
+              style={{
+                backgroundColor: 'var(--k1-bg-elevated)',
+                borderColor: 'var(--k1-border)',
+                color: 'var(--k1-text-secondary)',
+              }}
+            >
+              <MessageSquareWarning className="w-3 h-3" style={{ color: 'var(--k1-primary)' }} />
+              <span>{tr(language, 'reportIssue')}</span>
+            </button>
+          </div>
+        </div>
+
         {/* Collapsible Mode & JIS Weighting Filters */}
         {showAdvancedFilters && (
           <div
@@ -675,7 +817,7 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
 
       {/* Main Content: Simple Mode Plain-Language View OR Full Editorial View */}
       {simpleMode ? (
-        <section className="space-y-6">
+        <section className="relative z-10 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2
@@ -758,7 +900,7 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
         </section>
       ) : (
         <>
-          <section className="space-y-4">
+          <section className="relative z-10 space-y-4">
               {/* Header + JIS Priority Pills */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -860,6 +1002,7 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
                       key={opt.route_id}
                       journey={opt}
                       isSelected={selectedJourney?.route_id === opt.route_id}
+                      tradeOffTag={tradeOffTags[opt.route_id]}
                       onSelect={() => setSelectedJourney(opt)}
                       onViewDetails={() => setActiveModalJourney(opt)}
                       onStartNavigation={() => {
@@ -943,10 +1086,10 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
         </>
       )}
 
-      {/* Prominent Interactive Kolkata Map Section (Clean, Unobstructed) */}
+      {/* Prominent Interactive Kolkata Map Section (Clean, Unobstructed & Isolated Stacking) */}
       <section
         id="kolkata-interactive-map"
-        className="rounded-3xl p-4 sm:p-5 border space-y-4"
+        className="relative z-10 isolate rounded-3xl p-4 sm:p-5 border space-y-4"
         style={{
           backgroundColor: 'var(--k1-bg-surface)',
           borderColor: 'var(--k1-border)',
@@ -1048,6 +1191,15 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
           allLocations={allLocations}
           onStopNavigation={() => setNavigatingJourney(null)}
           onActivePositionChange={setActiveNavPosition}
+        />
+      )}
+
+      {showReportModal && (
+        <ReportIssueModal
+          defaultLocationOrRoute={
+            originPlace && destPlace ? `${originPlace.name} → ${destPlace.name}` : ''
+          }
+          onClose={() => setShowReportModal(false)}
         />
       )}
     </div>

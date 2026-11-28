@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckCircle2, Ban, AlertTriangle, IndianRupee } from 'lucide-react';
 import { ModeFeasibilityItem } from '../types';
 import { ModeIcon } from './ModeIcon';
+import { DataConfidenceBadge } from './DataConfidenceBadge';
 import { getFareStatusMeta } from '../services/fareUtils';
 
 interface FareComparisonPanelProps {
@@ -21,7 +22,7 @@ export const FareComparisonPanel: React.FC<FareComparisonPanelProps> = ({
   return (
     <section
       aria-label="Transport Mode Feasibility and Fare Comparison"
-      className="rounded-3xl border p-5 sm:p-6 space-y-5 k1-animate-card"
+      className="rounded-3xl border p-5 sm:p-6 space-y-5 k1-glass-panel k1-animate-card"
       style={{
         backgroundColor: 'var(--k1-bg-surface)',
         borderColor: 'var(--k1-border)',
@@ -154,12 +155,24 @@ export const FareComparisonPanel: React.FC<FareComparisonPanelProps> = ({
                   </td>
 
                   <td className="py-3 px-3">
-                    <span
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
-                      style={{ backgroundColor: ft.bgColor, color: ft.textColor }}
-                    >
-                      {ft.label}
-                    </span>
+                    {item.feasible ? (
+                      <DataConfidenceBadge
+                        fareDetails={{
+                          fare_type: item.fare_type,
+                          pricing_source: item.pricing_source,
+                          fare_conditions: item.reason,
+                          last_updated: '',
+                        }}
+                        compact
+                      />
+                    ) : (
+                      <span
+                        className="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
+                        style={{ backgroundColor: ft.bgColor, color: ft.textColor }}
+                      >
+                        {ft.label}
+                      </span>
+                    )}
                   </td>
 
                   <td className="py-3 px-3">

@@ -7,11 +7,53 @@ import { ExploreLocationsPage } from './pages/ExploreLocationsPage';
 import { MyJourneysPage } from './pages/MyJourneysPage';
 import { MobilityInsightsPage } from './pages/MobilityInsightsPage';
 import { AboutPage } from './pages/AboutPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { fetchLocations, FALLBACK_LOCATIONS } from './services/api';
 import { hubToPlacePoint } from './services/locationService';
 import { LocationItem, PlacePoint } from './types';
 import { KolkataSceneBackdrop } from './components/KolkataSceneBackdrop';
 import { Footer } from './components/Footer';
+import { UpdateBannerModal } from './components/UpdateBannerModal';
+import { WhatsNewModal } from './components/WhatsNewModal';
+import {
+  AvailableUpdateInfo,
+  checkForAppUpdate,
+  getInstalledAppInfo,
+} from './services/updateService';
+import {
+  ACK_VERSION_KEY,
+  CURRENT_APP_VERSION,
+  getReleaseNoteForVersion,
+  ReleaseNoteEntry,
+} from './services/releaseNotes';
+import { isNewerVersion } from './services/semver';
+
+export function evaluateWhatsNewPrompt(installedVersion: string): ReleaseNoteEntry | null {
+  try {
+    const ack = localStorage.getItem(ACK_VERSION_KEY);
+    const hasPriorAppState = Boolean(
+      localStorage.getItem('kolkata_one_v2_saved_routes') ||
+        localStorage.getItem('kolkata_one_simple_mode') ||
+        localStorage.getItem('kolkata_one_theme')
+    );
+
+    if (!ack) {
+      if (hasPriorAppState && isNewerVersion(installedVersion, '1.0.0')) {
+        return getReleaseNoteForVersion(installedVersion);
+      }
+      // Fresh installation — silently record baseline version and do not interrupt onboarding
+      localStorage.setItem(ACK_VERSION_KEY, installedVersion);
+      return null;
+    }
+
+    if (isNewerVersion(installedVersion, ack)) {
+      return getReleaseNoteForVersion(installedVersion);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 const DEFAULT_ORIGIN: PlacePoint = hubToPlacePoint(FALLBACK_LOCATIONS[0]);
 const DEFAULT_DEST: PlacePoint = hubToPlacePoint(
@@ -25,6 +67,15 @@ export function App() {
   const [plannerOrigin, setPlannerOrigin] = useState<PlacePoint>(DEFAULT_ORIGIN);
   const [plannerDestination, setPlannerDestination] = useState<PlacePoint>(DEFAULT_DEST);
 
+  const [installedVersion, setInstalledVersion] = useState<string>(CURRENT_APP_VERSION);
+  const [isNativeAndroid, setIsNativeAndroid] = useState<boolean>(false);
+  const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdateInfo | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState<boolean>(false);
+  const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
+  const [updateStatusMsg, setUpdateStatusMsg] = useState<string | null>(null);
+  const [whatsNewNote, setWhatsNewNote] = useState<ReleaseNoteEntry | null>(null);
+  const [pwaUpdatedBanner, setPwaUpdatedBanner] = useState<boolean>(false);
+
   useEffect(() => {
     async function load() {
       const data = await fetchLocations();
@@ -34,6 +85,60 @@ export function App() {
     }
     load();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const info = await getInstalledAppInfo();
+      if (!active) return;
+      setInstalledVersion(info.versionName);
+      setIsNativeAndroid(info.isNativeAndroid);
+      const pendingNote = evaluateWhatsNewPrompt(info.versionName);
+      if (pendingNote) setWhatsNewNote(pendingNote);
+
+      const { update } = await checkForAppUpdate({ force: false });
+      if (active && update?.hasUpdate) {
+        setAvailableUpdate(update);
+      }
+    })();
+
+    const onPwaUpdate = () => setPwaUpdatedBanner(true);
+    window.addEventListener('k1-pwa-updated', onPwaUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener('k1-pwa-updated', onPwaUpdate);
+    };
+  }, []);
+
+  const handleManualUpdateCheck = async () => {
+    setCheckingUpdate(true);
+    setUpdateStatusMsg(null);
+    try {
+      const { update, error } = await checkForAppUpdate({ force: true });
+      if (error) {
+        setUpdateStatusMsg(error);
+      } else if (update?.hasUpdate) {
+        setAvailableUpdate(update);
+        setUpdateDismissed(false);
+        setUpdateStatusMsg(`Kolkata One v${update.latestVersion} is available.`);
+      } else {
+        setUpdateStatusMsg(
+          `You are on the latest release (v${installedVersion}).`
+        );
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleAcknowledgeWhatsNew = () => {
+    try {
+      localStorage.setItem(ACK_VERSION_KEY, installedVersion);
+    } catch {
+      // Ignore storage failures
+    }
+    setWhatsNewNote(null);
+  };
 
   const handleQuickRoute = (orig: PlacePoint, dest: PlacePoint) => {
     setPlannerOrigin(orig);
@@ -63,6 +168,7 @@ export function App() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onToggleMobileMenu={() => setMobileSidebarOpen((p) => !p)}
+        updateAvailableBadge={Boolean(availableUpdate?.hasUpdate && !updateDismissed)}
       />
 
       <Sidebar
@@ -112,6 +218,16 @@ export function App() {
             <AboutPage />
           </div>
         )}
+
+        {activeTab === 'settings' && (
+          <SettingsPage
+            installedVersionLabel={installedVersion}
+            checkingUpdate={checkingUpdate}
+            updateStatusMessage={updateStatusMsg}
+            onManualUpdateCheck={handleManualUpdateCheck}
+            onOpenWhatsNew={() => setWhatsNewNote(getReleaseNoteForVersion(installedVersion))}
+          />
+        )}
       </main>
 
       <Footer
@@ -120,6 +236,50 @@ export function App() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
       />
+
+      {pwaUpdatedBanner && (
+        <div
+          className="fixed bottom-4 left-4 right-4 sm:right-auto z-[1070] rounded-2xl border px-4 py-2.5 text-xs flex items-center justify-between sm:justify-start gap-3 k1-overlay-surface k1-animate-modal"
+          style={{
+            backgroundColor: 'var(--k1-bg-overlay)',
+            borderColor: 'var(--k1-emerald)',
+            color: 'var(--k1-text-primary)',
+          }}
+        >
+          <span className="font-bold">New web update ready.</span>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-3 py-1 rounded-lg text-white font-extrabold cursor-pointer"
+            style={{ backgroundColor: 'var(--k1-emerald)' }}
+          >
+            Reload
+          </button>
+          <button
+            type="button"
+            onClick={() => setPwaUpdatedBanner(false)}
+            className="font-bold cursor-pointer"
+            style={{ color: 'var(--k1-text-muted)' }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {availableUpdate?.hasUpdate && !updateDismissed && (
+        <UpdateBannerModal
+          update={availableUpdate}
+          isNativeAndroid={isNativeAndroid}
+          onDismissForSession={() => setUpdateDismissed(true)}
+        />
+      )}
+
+      {whatsNewNote && (
+        <WhatsNewModal
+          note={whatsNewNote}
+          onAcknowledge={handleAcknowledgeWhatsNew}
+        />
+      )}
     </div>
   );
 }

@@ -2,7 +2,8 @@ import React from 'react';
 import { Star, ArrowRight, Navigation, Clock } from 'lucide-react';
 import { JourneyOption } from '../types';
 import { ModeIcon } from './ModeIcon';
-import { formatJourneyFareDisplay, getFareStatusMeta } from '../services/fareUtils';
+import { DataConfidenceBadge } from './DataConfidenceBadge';
+import { formatJourneyFareDisplay } from '../services/fareUtils';
 
 interface JourneyCardProps {
   journey: JourneyOption;
@@ -10,6 +11,7 @@ interface JourneyCardProps {
   onSelect: () => void;
   onViewDetails: () => void;
   onStartNavigation?: () => void;
+  tradeOffTag?: string | null;
 }
 
 export const JourneyCard: React.FC<JourneyCardProps> = ({
@@ -18,10 +20,10 @@ export const JourneyCard: React.FC<JourneyCardProps> = ({
   onSelect,
   onViewDetails,
   onStartNavigation,
+  tradeOffTag,
 }) => {
   const fd = journey.fare_details;
   const fareLabel = formatJourneyFareDisplay(journey);
-  const fareStatus = getFareStatusMeta(fd?.fare_type);
   const fareSource = fd?.pricing_source || 'Kolkata One Tariff Reference';
   const lastUpdated = fd?.last_updated;
 
@@ -30,7 +32,7 @@ export const JourneyCard: React.FC<JourneyCardProps> = ({
   return (
     <div
       onClick={onSelect}
-      className="group relative rounded-2xl p-4 transition-all duration-200 cursor-pointer border k1-animate-card flex flex-col justify-between"
+      className="group relative rounded-2xl p-4 transition-all duration-200 cursor-pointer border k1-glass-panel k1-animate-card flex flex-col justify-between"
       style={{
         backgroundColor: 'var(--k1-bg-surface)',
         borderColor: isSelected
@@ -41,14 +43,30 @@ export const JourneyCard: React.FC<JourneyCardProps> = ({
         boxShadow: isSelected ? 'var(--k1-shadow-pill)' : 'var(--k1-shadow-card)',
       }}
     >
-      {/* Best Option Vermilion Badge matching Reference Image */}
-      {journey.is_recommended && (
-        <div
-          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold text-white self-start mb-2.5"
-          style={{ backgroundColor: 'var(--k1-primary)' }}
-        >
-          <Star className="w-2.5 h-2.5 fill-current" />
-          <span>Best Option</span>
+      {/* Top highlight pills: Best Option + Route Trade-off */}
+      {(journey.is_recommended || tradeOffTag) && (
+        <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
+          {journey.is_recommended && (
+            <div
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold text-white"
+              style={{ backgroundColor: 'var(--k1-primary)' }}
+            >
+              <Star className="w-2.5 h-2.5 fill-current" />
+              <span>Best Option</span>
+            </div>
+          )}
+          {tradeOffTag && (
+            <span
+              className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border"
+              style={{
+                backgroundColor: 'var(--k1-bg-elevated)',
+                borderColor: 'var(--k1-border-strong)',
+                color: 'var(--k1-text-primary)',
+              }}
+            >
+              {tradeOffTag}
+            </span>
+          )}
         </div>
       )}
 
@@ -126,18 +144,16 @@ export const JourneyCard: React.FC<JourneyCardProps> = ({
       >
         <div className="flex items-end justify-between gap-2">
           <div>
-            <div className="text-lg sm:text-xl font-black leading-none tabular-nums" style={{ color: 'var(--k1-text-primary)' }}>
+            <div className="text-lg sm:text-xl font-black leading-none tabular-nums whitespace-nowrap" style={{ color: 'var(--k1-text-primary)' }}>
               {fareLabel}
             </div>
-            <span
-              className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1.5"
-              style={{
-                backgroundColor: fareStatus.bgColor,
-                color: fareStatus.textColor,
-              }}
-            >
-              {fareStatus.label}
-            </span>
+            <div className="mt-1.5">
+              <DataConfidenceBadge
+                fareDetails={fd}
+                dataConfidenceText={journey.data_confidence}
+                compact
+              />
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">

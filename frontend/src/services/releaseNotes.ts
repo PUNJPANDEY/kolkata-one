@@ -1,0 +1,51 @@
+export interface ReleaseNoteEntry {
+  version: string;
+  releaseDate: string;
+  title: string;
+  newFeatures: string[];
+  improvements: string[];
+  bugFixes: string[];
+}
+
+export const CURRENT_APP_VERSION = '1.1.0';
+export const ACK_VERSION_KEY = 'kolkata_one_last_ack_version_v1';
+
+export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '1.1.0': {
+    version: '1.1.0',
+    releaseDate: '2026-11-28',
+    title: 'Liquid Glass, Practical Auto & Metro Routing, & Automatic Updates',
+    newFeatures: [
+      'User-customisable Liquid Glass design system with Settings controls for Enable/Disable, Intensity (Subtle, Balanced, Strong), Background Blur, Transparency, Live Preview, and Reset to Default.',
+      'In-app Android APK update checker (via public GitHub Releases) with SemVer version comparison, verified package/signature check, streaming download progress, and safe Android installer handoff.',
+      "What's New post-update release notes dialog stored locally per acknowledged version.",
+      'Recent Journeys history alongside saved routes and one-tap route bookmarking without needing an account.',
+      'Report Incorrect Information modal with Verified, Estimated, and Community Reported data-confidence labels.',
+      'Bengali (বাংলা) language support across navigation, route planner, fares, and Settings alongside English.',
+      'Automatic network-first website update service worker for iPhone Home Screen PWA installations.',
+    ],
+    improvements: [
+      'Expanded Kolkata location autocomplete to index 400+ verified bus stops, localities, hospitals, colleges, markets, and major crossings with alternate spelling matching.',
+      'Added direct Shared Auto / E-Rickshaw evaluation and last-mile stand guidance for short-to-medium point-to-point trips.',
+      'Enhanced Journey Companion HUD with next-stage highlights, off-corridor warnings, and manual GPS accuracy visibility.',
+    ],
+    bugFixes: [
+      'Fixed GPS road matching between nearby parallel canal roads (such as Canal West Road vs Canal East Road) using street-level reverse geocoding and GPS accuracy radius checks without silent road snapping.',
+      'Fixed impractical transit backtracking detours (such as routing away toward Bidhannagar when travelling from Canal West Road to Phoolbagan Metro Station).',
+    ],
+  },
+};
+
+export function getReleaseNoteForVersion(version: string): ReleaseNoteEntry {
+  const clean = version.replace(/^v/i, '').trim();
+  return (
+    RELEASE_NOTES[clean] || {
+      version: clean,
+      releaseDate: 'Latest Release',
+      title: `Kolkata One v${clean}`,
+      newFeatures: ['Updated Kolkata One build installed cleanly.'],
+      improvements: ['Includes latest transit datasets and reliability fixes.'],
+      bugFixes: [],
+    }
+  );
+}

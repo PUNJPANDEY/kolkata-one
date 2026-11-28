@@ -316,6 +316,42 @@ class TestKolkataOneBackend(unittest.TestCase):
                 if k > 0:
                     self.assertNotEqual(sids[k], sids[k - 1], f"Consecutive duplicate stop in {rt['id']}")
 
+    def test_canal_west_to_phoolbagan_avoids_bidhannagar_detour(self):
+        # Canal West Road (Rajabazar/Narkeldanga side ~22.5731, 88.3770) -> Phoolbagan Metro (~22.5726, 88.3910)
+        # Must NOT route north to Bidhannagar Road and should surface practical Shared Auto / Direct surface options.
+        res = plan_journey(
+            PlanJourneyRequest(
+                origin=DynamicPointInput(
+                    name="Canal West Road, Kolkata",
+                    coordinates=Coordinates(lat=22.5731, lng=88.3770),
+                    source="gps",
+                ),
+                destination=DynamicPointInput(
+                    name="Phoolbagan Metro Station",
+                    coordinates=Coordinates(lat=22.5726, lng=88.3910),
+                    source="verified_hub",
+                ),
+                preference="Best Overall",
+            )
+        )
+        self.assertGreater(len(res.options), 0)
+        for opt in res.options:
+            route_stops_text = " ".join(
+                f"{lg.from_stop} {lg.to_stop} {lg.line_name}" for lg in opt.legs
+            )
+            self.assertNotIn(
+                "Bidhannagar",
+                route_stops_text,
+                f"Impractical Bidhannagar detour found in {opt.title}: {route_stops_text}",
+            )
+        self.assertTrue(
+            any("auto" in opt.primary_modes for opt in res.options),
+            "Should offer a practical Shared Auto / E-Rickshaw direct option for ~1.5 km east-west hop",
+        )
+        top = res.options[0]
+        self.assertLessEqual(top.total_duration_minutes, 25)
+        self.assertEqual(top.total_transfers, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

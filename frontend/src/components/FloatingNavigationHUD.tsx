@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Navigation,
   X,
@@ -157,21 +158,20 @@ export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
     ? getFriendlyTransportLabel(snapshot.currentMode)
     : `${snapshot.currentMode.toUpperCase()} • ${snapshot.currentLineName}`;
 
-  return (
+  const hudContent = (
     <div
       role="region"
       aria-label="Kolkata Journey Companion HUD"
       data-testid="journey-companion-hud"
-      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[440px] z-[900] rounded-2xl backdrop-blur-xl border overflow-hidden transition-all k1-animate-modal"
+      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[440px] max-h-[min(calc(100dvh-5.5rem),540px)] flex flex-col z-[900] rounded-2xl k1-overlay-surface border overflow-hidden transition-all k1-animate-modal"
       style={{
-        backgroundColor: 'var(--k1-bg-glass)',
+        backgroundColor: 'var(--k1-bg-overlay)',
         borderColor: 'var(--k1-border-strong)',
         color: 'var(--k1-text-primary)',
-        boxShadow: 'var(--k1-shadow-pill)',
       }}
     >
       {/* Route Progress Bar */}
-      <div className="h-1.5 w-full" style={{ backgroundColor: 'var(--k1-bg-muted)' }}>
+      <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: 'var(--k1-bg-muted)' }}>
         <div
           className="h-full transition-all duration-400"
           style={{
@@ -183,7 +183,7 @@ export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
 
       {/* Header Row */}
       <div
-        className="px-4 py-2.5 flex items-center justify-between gap-2 border-b"
+        className="px-4 py-2.5 flex items-center justify-between gap-2 border-b shrink-0"
         style={{ borderColor: 'var(--k1-border)' }}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -237,8 +237,8 @@ export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
         </div>
       </div>
 
-      {/* Compact Core Readout */}
-      <div className="p-3.5 sm:p-4 space-y-3">
+      {/* Scrollable HUD Body */}
+      <div className="p-3.5 sm:p-4 space-y-3 overflow-y-auto overscroll-contain">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0 flex-1">
             <div
@@ -373,6 +373,50 @@ export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
 
         {!collapsed && (
           <div className="pt-2.5 border-t space-y-2.5" style={{ borderColor: 'var(--k1-border)' }}>
+            {/* Compact Multi-Stage Flow Strip */}
+            {journey.legs.length > 0 && (
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5 text-[10px] font-bold">
+                {journey.legs.map((lg, i) => {
+                  const isActive = i === snapshot.currentLegIndex;
+                  const stageName =
+                    lg.mode === 'walking'
+                      ? 'Walk'
+                      : lg.mode === 'auto'
+                      ? 'Auto'
+                      : lg.mode === 'metro'
+                      ? lg.route_number || 'Metro'
+                      : lg.mode === 'bus'
+                      ? lg.route_number ? `Bus ${lg.route_number}` : 'Bus'
+                      : lg.mode;
+                  return (
+                    <React.Fragment key={lg.leg_id || i}>
+                      <span
+                        className="px-2 py-0.5 rounded-full border whitespace-nowrap"
+                        style={
+                          isActive
+                            ? {
+                                backgroundColor: 'var(--k1-primary)',
+                                borderColor: 'var(--k1-primary)',
+                                color: '#FFFFFF',
+                              }
+                            : {
+                                backgroundColor: 'var(--k1-bg-surface)',
+                                borderColor: 'var(--k1-border)',
+                                color: 'var(--k1-text-secondary)',
+                              }
+                        }
+                      >
+                        {stageName}
+                      </span>
+                      {i < journey.legs.length - 1 && (
+                        <span style={{ color: 'var(--k1-text-muted)' }}>→</span>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Current Guidance Line */}
             <div
               className="text-xs px-3 py-2 rounded-xl border leading-snug flex items-start gap-2"
@@ -388,7 +432,7 @@ export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
 
             {/* Advanced Mode Interactive Segment Strip */}
             {!simpleMode && journey.legs.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
                 {journey.legs.map((leg, i) => {
                   const isActiveLeg = i === snapshot.currentLegIndex;
                   return (
@@ -417,7 +461,7 @@ export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
             )}
 
             {/* Mode Switcher: Honest Manual Step Follow vs Opt-in Live GPS */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-2 text-[11px] pt-0.5">
               <div
                 className="flex items-center gap-1 p-1 rounded-lg border"
                 style={{
@@ -518,4 +562,7 @@ export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return hudContent;
+  return createPortal(hudContent, document.body);
 };

@@ -43,21 +43,57 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
   const [results, setResults] = useState<PlacePoint[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [highlightIndex, setHighlightIndex] = useState<number>(-1);
+  const [dropdownLayout, setDropdownLayout] = useState<{ openAbove: boolean; maxHeight: number }>({
+    openAbove: false,
+    maxHeight: 272,
+  });
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputBoxRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  // Measure viewport clearance whenever dropdown opens or window resizes/scrolls
+  // so PC/laptop short viewports flip upward cleanly instead of clipping below fold.
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    const updatePosition = () => {
+      const anchor = inputBoxRef.current || containerRef.current;
+      if (!anchor) return;
+      const r = anchor.getBoundingClientRect();
+      const vh = window.innerHeight || 720;
+      const spaceBelow = vh - r.bottom - 12;
+      const spaceAbove = r.top - 84;
+      const openAbove = spaceBelow < 200 && spaceAbove > spaceBelow;
+      const avail = openAbove ? spaceAbove : spaceBelow;
+      setDropdownLayout({
+        openAbove,
+        maxHeight: Math.max(136, Math.min(272, Math.floor(avail))),
+      });
+    };
+    updatePosition();
+    window.addEventListener('resize', updatePosition, { passive: true });
+    window.addEventListener('scroll', updatePosition, { passive: true, capture: true });
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isOpen]);
 
   const inputText = isEditing ? draftText : value?.name || '';
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handlePointerOutside = (e: Event) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
         setIsEditing(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handlePointerOutside, true);
+    document.addEventListener('mousedown', handlePointerOutside, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerOutside, true);
+      document.removeEventListener('mousedown', handlePointerOutside, true);
+    };
   }, []);
 
   useEffect(() => {
@@ -165,8 +201,10 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
   const isOrigin = variant === 'origin';
 
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div ref={containerRef} className={`relative w-full ${isOpen ? 'z-[90]' : 'z-10'}`}>
+      <div className="relative">
       <div
+        ref={inputBoxRef}
         className="flex items-center gap-2 rounded-2xl border px-3 py-2 transition-all"
         style={{
           backgroundColor: 'var(--k1-bg-surface)',
@@ -264,27 +302,16 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
         </div>
       </div>
 
-      {errorMsg && (
-        <div
-          className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium px-2.5 py-1.5 rounded-xl border"
-          style={{
-            backgroundColor: 'var(--k1-amber-soft)',
-            borderColor: 'var(--k1-amber)',
-            color: 'var(--k1-text-primary)',
-          }}
-        >
-          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--k1-amber)' }} />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-
       {isOpen && (
         <div
-          className="absolute left-0 right-0 mt-1.5 rounded-2xl border shadow-2xl z-50 max-h-72 overflow-y-auto divide-y k1-animate-modal"
+          data-testid={`location-dropdown-${variant}`}
+          className={`absolute left-0 right-0 z-[120] overflow-y-auto overscroll-contain divide-y rounded-2xl border k1-dropdown-surface k1-animate-modal ${
+            dropdownLayout.openAbove ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+          }`}
           style={{
-            backgroundColor: 'var(--k1-bg-surface)',
-            borderColor: 'var(--k1-border)',
-            boxShadow: 'var(--k1-shadow-card)',
+            backgroundColor: 'var(--k1-bg-popover)',
+            borderColor: 'var(--k1-border-strong)',
+            maxHeight: `${dropdownLayout.maxHeight}px`,
           }}
         >
           {loading && results.length === 0 && (
@@ -341,6 +368,82 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
               </button>
             );
           })}
+        </div>
+      )}
+      </div>
+
+      {/* GPS accuracy readout + parallel-street / alternative quick switcher */}
+      {value && (value.source === 'gps' || (value.nearbyAlternatives && value.nearbyAlternatives.length > 0)) && (
+        <div
+          className="mt-1.5 px-2.5 py-2 rounded-xl border text-[11px] space-y-1.5"
+          style={{
+            backgroundColor: 'var(--k1-bg-elevated)',
+            borderColor: 'var(--k1-border)',
+            color: 'var(--k1-text-secondary)',
+          }}
+        >
+          {value.source === 'gps' && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold">
+                GPS precision:{' '}
+                <strong style={{ color: (value.accuracyMeters || 0) > 65 ? 'var(--k1-amber)' : 'var(--k1-emerald)' }}>
+                  {value.accuracyMeters ? `±${value.accuracyMeters}m` : 'Active'}
+                </strong>
+                {(value.accuracyMeters || 0) > 65 ? ' (low — confirm exact road below)' : ''}
+              </span>
+              <span className="text-[10px]" style={{ color: 'var(--k1-text-muted)' }}>
+                Type or pick another road to correct
+              </span>
+            </div>
+          )}
+
+          {value.nearbyAlternatives && value.nearbyAlternatives.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--k1-text-muted)' }}>
+                Nearby road?
+              </span>
+              {value.nearbyAlternatives.map((alt) => (
+                <button
+                  key={alt.name}
+                  type="button"
+                  onClick={() =>
+                    handleSelect({
+                      id: `alt_${alt.coordinates.lat.toFixed(5)}_${alt.coordinates.lng.toFixed(5)}`,
+                      name: alt.name,
+                      subtitle: alt.subtitle || value.zone,
+                      coordinates: alt.coordinates,
+                      zone: value.zone,
+                      source: value.source,
+                      accuracyMeters: value.accuracyMeters,
+                    })
+                  }
+                  className="px-2 py-0.5 rounded-full border text-[10px] font-bold transition-colors hover:opacity-85 cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--k1-bg-surface)',
+                    borderColor: 'var(--k1-border-strong)',
+                    color: 'var(--k1-primary)',
+                  }}
+                  title={alt.subtitle || `Switch to ${alt.name}`}
+                >
+                  {alt.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {errorMsg && (
+        <div
+          className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium px-2.5 py-1.5 rounded-xl border"
+          style={{
+            backgroundColor: 'var(--k1-amber-soft)',
+            borderColor: 'var(--k1-amber)',
+            color: 'var(--k1-text-primary)',
+          }}
+        >
+          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--k1-amber)' }} />
+          <span>{errorMsg}</span>
         </div>
       )}
     </div>

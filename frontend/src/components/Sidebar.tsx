@@ -1,7 +1,9 @@
-import React from 'react';
-import { Home, Tag, Bus, Landmark, Clock, Bookmark, ShieldCheck, X, Sparkles } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Home, Tag, Bus, Landmark, Clock, Bookmark, ShieldCheck, X, Sparkles, SlidersHorizontal } from 'lucide-react';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { useKolkataTheme } from '../context/themeCore';
+import { tr } from '../services/i18n';
 
 interface SidebarProps {
   activeTab: string;
@@ -19,23 +21,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   setMobileOpen,
 }) => {
-  const { simpleMode, toggleSimpleMode, isMidnight } = useKolkataTheme();
+  const { simpleMode, toggleSimpleMode, isMidnight, language } = useKolkataTheme();
+
+  // Close mobile drawer automatically when browser resizes across lg (1024px) desktop breakpoint
+  useEffect(() => {
+    if (!mobileOpen || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const syncDrawer = () => {
+      if (mq.matches) setMobileOpen(false);
+    };
+    syncDrawer();
+    mq.addEventListener?.('change', syncDrawer);
+    return () => mq.removeEventListener?.('change', syncDrawer);
+  }, [mobileOpen, setMobileOpen]);
 
   const menuItems = simpleMode
     ? [
-        { id: 'home', label: 'Where do you want to go?', icon: Home },
-        { id: 'transport', label: 'Ticket & Travel Costs', icon: Bus },
-        { id: 'explore', label: 'Places in Kolkata', icon: Landmark },
-        { id: 'saved', label: 'My Saved Journeys', icon: Bookmark },
-        { id: 'insights', label: 'Travel Information', icon: Clock },
+        { id: 'home', label: tr(language, 'navHome'), icon: Home },
+        { id: 'transport', label: tr(language, 'navTransport'), icon: Bus },
+        { id: 'explore', label: tr(language, 'navExplore'), icon: Landmark },
+        { id: 'saved', label: tr(language, 'navSaved'), icon: Bookmark },
+        { id: 'insights', label: tr(language, 'navInsights'), icon: Clock },
+        { id: 'settings', label: tr(language, 'navSettings'), icon: SlidersHorizontal },
       ]
     : [
-        { id: 'home', label: 'Home', icon: Home },
-        { id: 'planner', label: 'Plan Route', icon: Tag },
-        { id: 'transport', label: 'Transport Hub', icon: Bus },
-        { id: 'explore', label: 'Kolkata Explorer', icon: Landmark },
-        { id: 'saved', label: 'Saved Routes', icon: Bookmark },
-        { id: 'insights', label: 'Data & Info', icon: Clock },
+        { id: 'home', label: tr(language, 'navHome'), icon: Home },
+        { id: 'planner', label: tr(language, 'navPlan'), icon: Tag },
+        { id: 'transport', label: tr(language, 'navTransport'), icon: Bus },
+        { id: 'explore', label: tr(language, 'navExplore'), icon: Landmark },
+        { id: 'saved', label: tr(language, 'navSaved'), icon: Bookmark },
+        { id: 'insights', label: tr(language, 'navInsights'), icon: Clock },
+        { id: 'settings', label: tr(language, 'navSettings'), icon: SlidersHorizontal },
       ];
 
   const handleSelect = (id: string) => {
@@ -45,7 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   if (!mobileOpen) return null;
 
-  return (
+  const drawerNode = (
     <div className="lg:hidden">
       <div
         className="fixed inset-0 bg-black/50 backdrop-blur-xs z-[950]"
@@ -53,10 +69,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       />
 
       <aside
-        className="fixed top-0 bottom-0 left-0 z-[1000] w-72 flex flex-col border-r k1-animate-page"
+        className="fixed top-0 bottom-0 left-0 z-[1000] w-72 max-w-[85vw] flex flex-col border-r k1-overlay-surface k1-animate-page"
         style={{
-          backgroundColor: 'var(--k1-bg-canvas)',
-          borderColor: 'var(--k1-border)',
+          backgroundColor: 'var(--k1-bg-overlay)',
+          borderColor: 'var(--k1-border-strong)',
           color: 'var(--k1-text-primary)',
         }}
       >
@@ -151,4 +167,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </aside>
     </div>
   );
+
+  if (typeof document === 'undefined') return drawerNode;
+  return createPortal(drawerNode, document.body);
 };

@@ -79,10 +79,10 @@ export const MobilityInsightsPage: React.FC = () => {
   };
 
   const tooltipStyle = {
-    backgroundColor: 'var(--k1-bg-surface)',
+    backgroundColor: 'var(--k1-bg-overlay)',
     color: 'var(--k1-text-primary)',
     borderRadius: '12px',
-    border: '1px solid var(--k1-border)',
+    border: '1px solid var(--k1-border-strong)',
     fontSize: '12px',
   };
 

@@ -13,14 +13,24 @@ export type TransitMode =
   | 'ferry'
   | 'walking';
 
-export type DataConfidence = 'VERIFIED' | 'ESTIMATED' | 'SIMULATED' | 'UNAVAILABLE';
+export type DataConfidence = 'VERIFIED' | 'ESTIMATED' | 'SIMULATED' | 'UNAVAILABLE' | 'COMMUNITY_REPORTED';
+
+export type ConfidenceBadgeLevel = 'Verified' | 'Estimated' | 'Community Reported';
 
 export type PlaceSource =
   | 'verified_hub'
+  | 'osm_place'
   | 'geocoded'
   | 'map_pick'
   | 'gps'
   | 'coordinates';
+
+export interface PlaceAlternative {
+  name: string;
+  subtitle?: string;
+  coordinates: Coordinates;
+  distanceMeters?: number;
+}
 
 export interface PlacePoint {
   id: string;
@@ -30,6 +40,8 @@ export interface PlacePoint {
   zone: string;
   source: PlaceSource;
   available_modes?: string[];
+  accuracyMeters?: number;
+  nearbyAlternatives?: PlaceAlternative[];
 }
 
 export interface NavigationStep {

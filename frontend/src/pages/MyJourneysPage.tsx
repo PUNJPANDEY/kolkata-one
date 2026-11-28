@@ -1,9 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Bookmark, Trash2, ArrowRight, Navigation, PlusCircle, MapPin } from 'lucide-react';
+import { Bookmark, Trash2, ArrowRight, Navigation, PlusCircle, MapPin, Clock, RotateCcw } from 'lucide-react';
 import { LocationItem, PlacePoint } from '../types';
 import { LocationSearchInput } from '../components/LocationSearchInput';
 import { hubToPlacePoint } from '../services/locationService';
 import { useKolkataTheme } from '../context/themeCore';
+import {
+  getRecentJourneys,
+  removeRecentJourney,
+  RecentJourneyItem,
+} from '../services/savedJourneysService';
 
 interface MyJourneysPageProps {
   onPlanRoute: (origin: PlacePoint, destination: PlacePoint) => void;
@@ -99,10 +104,16 @@ export const MyJourneysPage: React.FC<MyJourneysPageProps> = ({
   const [newName, setNewName] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [recentTrips, setRecentTrips] = useState<RecentJourneyItem[]>(() => getRecentJourneys());
 
   useEffect(() => {
     localStorage.setItem('kolkata_one_v2_saved_routes', JSON.stringify(savedRoutes));
   }, [savedRoutes]);
+
+  const handleDeleteRecent = (id: string) => {
+    removeRecentJourney(id);
+    setRecentTrips(getRecentJourneys());
+  };
 
   const handleAdd = () => {
     if (!newName.trim() || !newOrig || !newDest) {
@@ -174,7 +185,7 @@ export const MyJourneysPage: React.FC<MyJourneysPageProps> = ({
 
       {isAdding && (
         <div
-          className="rounded-2xl p-5 border space-y-4 k1-animate-modal"
+          className="relative z-30 rounded-2xl p-5 border space-y-4 k1-animate-modal"
           style={{
             backgroundColor: 'var(--k1-bg-surface)',
             borderColor: 'var(--k1-border-strong)',
@@ -321,6 +332,84 @@ export const MyJourneysPage: React.FC<MyJourneysPageProps> = ({
           </div>
         ))}
       </div>
+
+      {/* Recent Journey History (localStorage, no sign-in required) */}
+      <section className="space-y-3 pt-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Clock className="w-4 h-4" style={{ color: 'var(--k1-primary)' }} />
+            <h3 className="text-base sm:text-lg font-extrabold" style={{ color: 'var(--k1-text-primary)' }}>
+              Recent Journeys
+            </h3>
+          </div>
+          <span className="text-[11px]" style={{ color: 'var(--k1-text-muted)' }}>
+            Stored locally on this device
+          </span>
+        </div>
+
+        {recentTrips.length === 0 ? (
+          <div
+            className="p-5 rounded-2xl border text-xs"
+            style={{
+              backgroundColor: 'var(--k1-bg-surface)',
+              borderColor: 'var(--k1-border)',
+              color: 'var(--k1-text-secondary)',
+            }}
+          >
+            Recent trips you search in the Route Planner will appear here automatically for quick 1-tap reuse.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {recentTrips.map((item) => (
+              <div
+                key={item.id}
+                className="p-4 rounded-2xl border k1-glass-panel flex flex-col justify-between gap-3"
+                style={{
+                  backgroundColor: 'var(--k1-bg-surface)',
+                  borderColor: 'var(--k1-border)',
+                  boxShadow: 'var(--k1-shadow-card)',
+                }}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                      style={{ backgroundColor: 'var(--k1-bg-elevated)', color: 'var(--k1-text-secondary)' }}
+                    >
+                      Recent Trip
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteRecent(item.id)}
+                      aria-label="Remove recent journey"
+                      className="p-1 rounded-md cursor-pointer"
+                      style={{ color: 'var(--k1-text-muted)' }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="text-xs font-bold truncate" style={{ color: 'var(--k1-text-primary)' }}>
+                    {item.origin.name} → {item.destination.name}
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--k1-text-muted)' }}>
+                    Searched {new Date(item.searchedAt).toLocaleDateString()}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onPlanRoute(item.origin, item.destination)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                  style={{ backgroundColor: 'var(--k1-primary)' }}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Repeat Journey</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

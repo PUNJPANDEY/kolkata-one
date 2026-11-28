@@ -14,3 +14,14 @@ Thumbs.db
 *.log
 venv
 .venv
+# Android & Capacitor build artifacts / signing secrets
+frontend/android/.gradle
+frontend/android/build
+frontend/android/app/build
+frontend/android/local.properties
+frontend/android/capacitor-cordova-android-plugins/build
+*.jks
+*.keystore
+keystore.properties
+*.apk
+*.aab

@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { JourneyOption, ModeFeasibilityItem } from '../types';
 import { ModeIcon } from './ModeIcon';
-import { formatJourneyFareDisplay, getFareStatusMeta } from '../services/fareUtils';
+import { DataConfidenceBadge } from './DataConfidenceBadge';
+import { formatJourneyFareDisplay } from '../services/fareUtils';
 
 interface SimpleJourneyResultsProps {
   options: JourneyOption[];
@@ -158,7 +159,6 @@ export const SimpleJourneyResults: React.FC<SimpleJourneyResultsProps> = ({
             const lastLeg = opt.legs[opt.legs.length - 1];
             const isSelected = selectedJourney?.route_id === opt.route_id;
             const fd = opt.fare_details;
-            const fareStatus = getFareStatusMeta(fd?.fare_type);
             const costLabel = formatJourneyFareDisplay(opt, {
               plainFreeText: true,
               plainRangeJoiner: ' to ',
@@ -176,7 +176,7 @@ export const SimpleJourneyResults: React.FC<SimpleJourneyResultsProps> = ({
               <div
                 key={opt.route_id}
                 onClick={() => onSelectJourney(opt)}
-                className="rounded-3xl p-5 sm:p-6 border transition-all cursor-pointer space-y-4"
+                className="rounded-3xl p-5 sm:p-6 border k1-glass-panel transition-all cursor-pointer space-y-4"
                 style={{
                   backgroundColor: 'var(--k1-bg-surface)',
                   borderColor: isSelected || idx === 0 ? 'var(--k1-primary)' : 'var(--k1-border)',
@@ -314,12 +314,11 @@ export const SimpleJourneyResults: React.FC<SimpleJourneyResultsProps> = ({
                         <IndianRupee className="w-3.5 h-3.5" style={{ color: 'var(--k1-amber)' }} />
                         Fare
                       </span>
-                      <span
-                        className="text-[11px] font-bold px-2 py-0.5 rounded-full"
-                        style={{ backgroundColor: fareStatus.bgColor, color: fareStatus.textColor }}
-                      >
-                        {fareStatus.label}
-                      </span>
+                      <DataConfidenceBadge
+                        fareDetails={fd}
+                        dataConfidenceText={opt.data_confidence}
+                        compact
+                      />
                     </div>
                     <div className="text-lg font-black" style={{ color: 'var(--k1-text-primary)' }}>
                       {costLabel}

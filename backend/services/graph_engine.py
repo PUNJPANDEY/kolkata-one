@@ -607,6 +607,18 @@ class MultimodalGraphEngine:
                     })
         return grouped
 
+    @staticmethod
+    def _is_detour_access_hub(
+        origin: Coordinates, dest: Coordinates, access_point: Coordinates, direct_m: float
+    ) -> bool:
+        access_m = haversine_coords(origin.lat, origin.lng, access_point.lat, access_point.lng)
+        if access_m <= 450:
+            return False
+        remaining = haversine_coords(access_point.lat, access_point.lng, dest.lat, dest.lng)
+        if direct_m < 6000 and remaining > direct_m + access_m * 0.35:
+            return True
+        return False
+
     def _build_metro_candidates(self, origin_loc: Location, dest_loc: Location) -> List[Dict[str, Any]]:
         direct_m = haversine_meters(origin_loc.coordinates, dest_loc.coordinates)
         # Skip impractical Metro-with-feeder detours when direct surface distance is tiny (<1.6 km) unless walkable <=850m
@@ -631,9 +643,16 @@ class MultimodalGraphEngine:
                 if not grouped:
                     continue
 
-                # Avoid absurd Metro detour if feeder + Metro distance >> 2.3x straight line + 1.5km
+                # Avoid absurd Metro detour if feeder + Metro distance >> 2.3x straight line + 1.5km or backtracking
                 total_metro_m = sum(g["distance_meters"] for g in grouped if g["kind"] == "ride")
-                if dm_orig + dm_dest > direct_m * 0.95 and dm_orig + dm_dest > 2400 and direct_m < 5500:
+                if dm_orig + dm_dest > direct_m * 0.85 and (dm_orig + dm_dest > 1800 or direct_m < 4500):
+                    continue
+                if self._is_detour_access_hub(
+                    origin_loc.coordinates,
+                    dest_loc.coordinates,
+                    Coordinates(lat=ost["lat"], lng=ost["lng"]),
+                    direct_m,
+                ):
                     continue
                 if total_metro_m > direct_m * 2.5 + 2500:
                     continue
@@ -1230,6 +1249,7 @@ class MultimodalGraphEngine:
 
     def _build_special_backbone_candidates(self, origin_loc: Location, dest_loc: Location) -> List[Dict[str, Any]]:
         """Generates Ferry, Suburban Rail, Heritage Tram, and Feeder+Hub multimodal candidates."""
+        direct_m = haversine_meters(origin_loc.coordinates, dest_loc.coordinates)
         orig_hubs = self._find_nearest_graph_hubs(origin_loc.coordinates, limit=3)
         dest_hubs = self._find_nearest_graph_hubs(dest_loc.coordinates, limit=3)
         if not orig_hubs or not dest_hubs:
@@ -1244,12 +1264,22 @@ class MultimodalGraphEngine:
 
         seen_sigs: Set[str] = set()
         for label, penalty in variants:
-            # Try closest eligible hub pairs within 2.5km
+            # Try closest eligible hub pairs within 2.5km (without backtracking)
             for ohid, dm_o in orig_hubs:
                 if dm_o > 2500:
                     continue
+                if self._is_detour_access_hub(
+                    origin_loc.coordinates, dest_loc.coordinates, self.locations[ohid].coordinates, direct_m
+                ):
+                    continue
                 for dhid, dm_d in dest_hubs:
                     if dm_d > 2500 or ohid == dhid:
+                        continue
+                    if self._is_detour_access_hub(
+                        dest_loc.coordinates, origin_loc.coordinates, self.locations[dhid].coordinates, direct_m
+                    ):
+                        continue
+                    if dm_o + dm_d > direct_m * 0.9 and direct_m < 5000:
                         continue
                     path = self._dijkstra_hub_route(ohid, dhid, penalty)
                     if not path:
@@ -1319,6 +1349,9 @@ class MultimodalGraphEngine:
                             })
 
                     sig = "|".join(lg["line_name"] for lg in legs if lg["mode"] != "walking")
+                    total_leg_dist_m = sum(int(lg.get("distance_meters") or 0) for lg in legs)
+                    if total_leg_dist_m > direct_m * 1.85 + 1400:
+                        continue
                     if sig in seen_sigs:
                         continue
                     seen_sigs.add(sig)
@@ -1417,8 +1450,46 @@ class MultimodalGraphEngine:
                 summary="Estimated arterial corridor (exact route number not verified)",
             ))
 
-        # 3. Direct Walking (strictly capped at 7 km; routes across Hooghly river must cross Howrah Bridge)
+        # 3. Direct Shared Auto / E-Rickshaw (Toto) for practical 0.65 km – 5.8 km same-bank trips
         crosses_hooghly = (origin_loc.coordinates.lng < 88.344) != (dest_loc.coordinates.lng < 88.344)
+        if not crosses_hooghly and 650 <= direct_m <= 5800:
+            auto_road_m = max(700, int(round(direct_m * 1.24)))
+            auto_km = auto_road_m / 1000.0
+            auto_dur = max(6, round((auto_km / 18.0) * 60.0 + 3))
+            a_fare = build_leg_fare_details("auto", auto_km)
+            results.append(self._finalize_candidate(
+                route_id=f"direct_auto_{origin_loc.id}_{dest_loc.id}",
+                title="Shared Auto / E-Rickshaw (Direct Corridor)",
+                corridor_type="Direct Point-to-Point Auto Stand Link",
+                legs=[{
+                    "leg_id": "auto_direct_0",
+                    "mode": "auto",
+                    "line_name": "Shared Auto / E-Rickshaw (Toto) Corridor",
+                    "from_stop": origin_loc.name,
+                    "to_stop": dest_loc.name,
+                    "from_coordinates": _coord_dict(origin_loc.coordinates),
+                    "to_coordinates": _coord_dict(dest_loc.coordinates),
+                    "duration_minutes": auto_dur,
+                    "fare_inr": a_fare["amount_inr"],
+                    "fare_details": a_fare,
+                    "walking_meters": 0,
+                    "distance_meters": auto_road_m,
+                    "instructions": (
+                        f"Take a direct shared auto or e-rickshaw (~{round(auto_km, 1)} km, ~{auto_dur} min) toward {dest_loc.name}. "
+                        f"Confirm stand board with the driver before boarding."
+                    ),
+                    "intermediate_stops": [],
+                    "schedule_frequency_min": 4,
+                    "crowd_status": "Moderate",
+                    "status_label": "ESTIMATED",
+                    "geometry": [[origin_loc.coordinates.lat, origin_loc.coordinates.lng], [dest_loc.coordinates.lat, dest_loc.coordinates.lng]],
+                    "service_category": "Shared Auto / E-Rickshaw",
+                }],
+                unverified=False,
+                summary=f"Direct shared auto / Toto ({round(auto_km, 1)} km)",
+            ))
+
+        # 4. Direct Walking (strictly capped at 7 km; routes across Hooghly river must cross Howrah Bridge)
         walk_base_m = direct_m
         if crosses_hooghly:
             bridge = Coordinates(lat=22.5851, lng=88.3468)

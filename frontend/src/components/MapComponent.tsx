@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import { Maximize2, Minimize2, Crosshair, RotateCcw, AlertTriangle } from 'lucide-react';
 import { Coordinates, JourneyOption, LocationItem } from '../types';
@@ -93,14 +94,19 @@ export const MapComponent: React.FC<MapComponentProps> = ({
             if (resizeTimer) clearTimeout(resizeTimer);
             resizeTimer = setTimeout(() => {
               const m = mapInstanceRef.current;
-              if (!m) return;
-              m.invalidateSize({ animate: false });
-              if (widthChanged && activeBoundsRef.current?.isValid()) {
-                m.fitBounds(activeBoundsRef.current, {
-                  paddingTopLeft: [44, 54],
-                  paddingBottomRight: [44, 62],
-                  maxZoom: 15,
-                });
+              if (!m || !mapContainerRef.current || !document.body.contains(mapContainerRef.current)) return;
+              try {
+                m.invalidateSize({ animate: false });
+                if (widthChanged && activeBoundsRef.current?.isValid()) {
+                  m.fitBounds(activeBoundsRef.current, {
+                    paddingTopLeft: [44, 54],
+                    paddingBottomRight: [44, 62],
+                    maxZoom: 15,
+                    animate: false,
+                  });
+                }
+              } catch {
+                // ignore if Leaflet unmounted mid-resize
               }
             }, 110);
           })
@@ -111,6 +117,11 @@ export const MapComponent: React.FC<MapComponentProps> = ({
       if (resizeTimer) clearTimeout(resizeTimer);
       observer?.disconnect();
       if (mapInstanceRef.current) {
+        try {
+          mapInstanceRef.current.stop();
+        } catch {
+          // ignore animation stop errors during unmount
+        }
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
         tileLayerRef.current = null;
@@ -170,13 +181,19 @@ export const MapComponent: React.FC<MapComponentProps> = ({
     const map = mapInstanceRef.current;
     if (!map) return;
     const t = setTimeout(() => {
-      map.invalidateSize({ animate: false });
-      if (activeBoundsRef.current?.isValid()) {
-        map.fitBounds(activeBoundsRef.current, {
-          paddingTopLeft: [46, 56],
-          paddingBottomRight: [46, 58],
-          maxZoom: 15,
-        });
+      if (!mapContainerRef.current || !document.body.contains(mapContainerRef.current)) return;
+      try {
+        map.invalidateSize({ animate: false });
+        if (activeBoundsRef.current?.isValid()) {
+          map.fitBounds(activeBoundsRef.current, {
+            paddingTopLeft: [46, 56],
+            paddingBottomRight: [46, 58],
+            maxZoom: 15,
+            animate: false,
+          });
+        }
+      } catch {
+        // ignore if unmounted
       }
     }, 200);
     return () => clearTimeout(t);
@@ -315,6 +332,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({
           paddingTopLeft: [46, 56],
           paddingBottomRight: [46, 58],
           maxZoom: spanDeg < 0.01 ? 16 : 15,
+          animate: false,
         });
       }
     } else if (origin && destination) {
@@ -327,12 +345,13 @@ export const MapComponent: React.FC<MapComponentProps> = ({
         paddingTopLeft: [54, 62],
         paddingBottomRight: [54, 62],
         maxZoom: 15,
+        animate: false,
       });
     } else if (origin) {
-      map.setView([origin.coordinates.lat, origin.coordinates.lng], 14);
+      map.setView([origin.coordinates.lat, origin.coordinates.lng], 14, { animate: false });
     } else if (bounds.isValid()) {
       activeBoundsRef.current = bounds;
-      map.fitBounds(bounds, { paddingTopLeft: [40, 50], paddingBottomRight: [40, 50] });
+      map.fitBounds(bounds, { paddingTopLeft: [40, 50], paddingBottomRight: [40, 50], animate: false });
     }
 
     // Draw Origin and Destination pins last so they stay cleanly on top of polylines
@@ -405,15 +424,16 @@ export const MapComponent: React.FC<MapComponentProps> = ({
         paddingTopLeft: [46, 56],
         paddingBottomRight: [46, 58],
         maxZoom: 15,
+        animate: false,
       });
     } else {
-      map.setView([22.576, 88.388], 12);
+      map.setView([22.576, 88.388], 12, { animate: false });
     }
   };
 
   const tileCfg = resolveMapTileConfig(isMidnight);
 
-  return (
+  const mapNode = (
     <div
       data-testid="interactive-kolkata-map"
       data-tile-provider={tileCfg.providerLabel}
@@ -422,7 +442,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({
         isMidnight && !tileCfg.usesCustomDarkTiles ? 'k1-map-midnight-tiles' : ''
       } ${
         expanded
-          ? 'fixed inset-3 sm:inset-6 z-[850] rounded-3xl shadow-2xl'
+          ? 'fixed inset-3 sm:inset-6 z-[960] rounded-3xl shadow-2xl'
           : 'relative w-full rounded-3xl'
       }`}
       style={{
@@ -444,9 +464,9 @@ export const MapComponent: React.FC<MapComponentProps> = ({
           onClick={handleRecenter}
           title="Recenter map to route"
           aria-label="Recenter map"
-          className="px-2.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1 shadow-sm backdrop-blur-md transition-colors cursor-pointer"
+          className="px-2.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1 shadow-sm k1-overlay-surface transition-colors cursor-pointer"
           style={{
-            backgroundColor: 'var(--k1-bg-glass)',
+            backgroundColor: 'var(--k1-bg-overlay)',
             borderColor: 'var(--k1-border)',
             color: 'var(--k1-text-primary)',
           }}
@@ -460,9 +480,9 @@ export const MapComponent: React.FC<MapComponentProps> = ({
           onClick={() => setExpanded((e) => !e)}
           title={expanded ? 'Exit fullscreen map' : 'Expand map'}
           aria-label={expanded ? 'Exit fullscreen map' : 'Expand map'}
-          className="p-2 rounded-xl border shadow-sm backdrop-blur-md transition-colors cursor-pointer"
+          className="p-2 rounded-xl border shadow-sm k1-overlay-surface transition-colors cursor-pointer"
           style={{
-            backgroundColor: 'var(--k1-bg-glass)',
+            backgroundColor: 'var(--k1-bg-overlay)',
             borderColor: 'var(--k1-border)',
             color: 'var(--k1-text-primary)',
           }}
@@ -475,9 +495,9 @@ export const MapComponent: React.FC<MapComponentProps> = ({
       {tileStatus === 'error' && (
         <div
           data-testid="map-tile-status"
-          className="absolute top-3 left-14 z-[450] px-3 py-1.5 rounded-xl border text-[11px] font-bold shadow-md backdrop-blur-md flex items-center gap-2"
+          className="absolute top-3 left-14 z-[450] px-3 py-1.5 rounded-xl border text-[11px] font-bold shadow-md k1-overlay-surface flex items-center gap-2"
           style={{
-            backgroundColor: 'var(--k1-bg-glass)',
+            backgroundColor: 'var(--k1-bg-overlay)',
             borderColor: 'var(--k1-border-strong)',
             color: 'var(--k1-amber)',
           }}
@@ -515,9 +535,9 @@ export const MapComponent: React.FC<MapComponentProps> = ({
 
       {/* Compact Map Legend (offset clear of 2-line Leaflet attribution on narrow mobile) */}
       <div
-        className="absolute bottom-11 sm:bottom-3 left-3 right-3 sm:right-auto z-[400] backdrop-blur-md px-3 py-1.5 rounded-xl border shadow-sm text-[11px] flex flex-wrap items-center gap-2.5"
+        className="absolute bottom-11 sm:bottom-3 left-3 right-3 sm:right-auto z-[400] k1-overlay-surface px-3 py-1.5 rounded-xl border shadow-sm text-[11px] flex flex-wrap items-center gap-2.5"
         style={{
-          backgroundColor: 'var(--k1-bg-glass)',
+          backgroundColor: 'var(--k1-bg-overlay)',
           borderColor: 'var(--k1-border)',
           color: 'var(--k1-text-primary)',
         }}
@@ -559,4 +579,20 @@ export const MapComponent: React.FC<MapComponentProps> = ({
       </div>
     </div>
   );
+
+  if (expanded && typeof document !== 'undefined') {
+    return (
+      <>
+        <div style={{ height, minHeight: '360px' }} aria-hidden="true" />
+        {createPortal(
+          <div className="fixed inset-0 z-[955] bg-black/55 backdrop-blur-xs">
+            {mapNode}
+          </div>,
+          document.body
+        )}
+      </>
+    );
+  }
+
+  return mapNode;
 };

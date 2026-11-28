@@ -4,7 +4,7 @@
   <h1>Kolkata One</h1>
   <p><strong>One City. Connected Movement.</strong><br/>Smart Multimodal Urban Mobility Platform for Kolkata &amp; Howrah by <strong>Team AKYA</strong></p>
 
-  🌐 **Live Website:** https://kolkata-one.netlify.app/ &nbsp;|&nbsp; 📱 **Android APK:** [Download v1.0.0](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.0.0/KolkataOne-v1.0.0.apk)
+  🌐 **Live Website:** https://kolkata-one.netlify.app/ &nbsp;|&nbsp; 📱 **Android APK (v1.1.0):** [Download KolkataOne-v1.1.0.apk](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.0/KolkataOne-v1.1.0.apk) &nbsp;|&nbsp; 📋 [Changelog](CHANGELOG.md)
 </div>
 
 ---
@@ -41,7 +41,20 @@
 - **Honest Fare Transparency:** Separates **Official** fares (Metro distance slabs `₹5–₹30`, WBTIDC Hooghly Ferry `₹6–₹10`, Eastern Suburban EMU, Heritage Tram) from **Estimated / Calculated** fares (West Bengal 2018 statutory stage carriage & minibus slabs, WBTC AC slabs, shared auto rates, and Metered Yellow Taxi WB Notification 2529-WT `₹30` base + `₹15/km`).
 - **Journey Intelligence Score (JIS):** Ranks routes out of `100` across travel time, fare cost, walking distance, and transfers under five preferences (`Best Overall`, `Fastest`, `Cheapest`, `Least Walking`, `Fewest Transfers`).
 - **8-Mode Feasibility Check:** Clearly identifies unavailable modes (`Can't go using this route`) instead of forcing inaccurate routes.
-- **Cream Mode, Midnight Mode & Simple Mode:** Warm parchment light theme, Midnight dark theme, and an accessible plain-language Simple Mode toggle, alongside an interactive Leaflet map and step-by-step **Floating Navigation HUD**.
+- **User-Customisable Liquid Glass UI:** Built-in Settings controls to toggle Liquid Glass, switch presets (**Subtle**, **Balanced**, **Strong**), tune background blur & transparency with live preview, and render opaque, non-overlapping dropdowns, modals, and HUD overlays across PC, tablet, and mobile.
+- **Expanded Kolkata Search & Honest Corridor Routing:** Autocomplete indexing `1,113` local Kolkata & Howrah places/stops/landmarks, street-level GPS precision feedback, and direct Shared Auto / Feeder routing without backtracking detours.
+- **Cream Mode, Midnight Mode, Simple Mode & English/বাংলা:** Warm parchment light theme, Midnight dark theme, accessible Simple Mode toggle, bilingual **English / বাংলা** UI switcher, Recent Journeys & local route bookmarks, and **Floating Navigation HUD**.
+- **Automatic APK & iPhone PWA Updates:** Built-in GitHub Releases APK update checker for Android alongside a PWA manifest, Apple touch icon, and network-first Service Worker (`Add to Home Screen` in iPhone Safari).
+
+---
+
+## What's New in v1.1.0
+
+See [CHANGELOG.md](CHANGELOG.md) for full details:
+- **Liquid Glass Overlap Audit & Repair (PC + Mobile):** Fixed floating dropdowns, Journey Companion HUD, modals, sticky map panes, navbar responsive wrapping, and translucency bleed-through across all Liquid Glass presets and breakpoints.
+- **Automatic Android APK Updater:** Checks public GitHub Releases (`v1.1.0`+), verifies `com.teamakya.kolkataone` & signing certificate match, shows download progress, and launches the Android installer.
+- **Routing, Gazetteer & GPS Fixes:** Fixed parallel canal-road disambiguation, eliminated Canal West Road → Phoolbagan backtracking detours, and expanded local search coverage (`1,113` places).
+- **PWA Updates & Localization:** Added iPhone Safari Home Screen install metadata + network-first Service Worker update banner, **What's New** dialog, local issue reporting, and **English / বাংলা** support.
 
 ---
 
@@ -55,17 +68,23 @@
 
 ---
 
-## Android APK Download
+## Android APK & iPhone Home Screen App (v1.1.0)
 
-An installable Android release APK (`com.teamakya.kolkataone`, Android 7.0+) built from the final Kolkata One web application is available on GitHub Releases:
+An installable Android release APK (`com.teamakya.kolkataone`, Android 7.0+) signed with Team AKYA's release key (supports direct in-place upgrade from v1.0.0) is available on GitHub Releases:
 
-- **Download APK:** [`KolkataOne-v1.0.0.apk`](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.0.0/KolkataOne-v1.0.0.apk)
-- **Release Page:** https://github.com/PUNJPANDEY/kolkata-one/releases/tag/v1.0.0
+- **Download Latest APK (v1.1.0):** [`KolkataOne-v1.1.0.apk`](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.0/KolkataOne-v1.1.0.apk)
+- **v1.1.0 Release Notes:** https://github.com/PUNJPANDEY/kolkata-one/releases/tag/v1.1.0
+- **Previous Release (v1.0.0):** [`KolkataOne-v1.0.0.apk`](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.0.0/KolkataOne-v1.0.0.apk)
 
 **How to install on Android:**
-1. Download `KolkataOne-v1.0.0.apk` on your Android phone.
+1. Download `KolkataOne-v1.1.0.apk` on your Android phone (or tap **Update Now** inside v1.0.0+ once enabled / from Settings → Check for Updates).
 2. Tap the APK file and enable **Install unknown apps** for your browser or file manager if prompted.
 3. Tap **Install** and launch **Kolkata One**. *(OpenStreetMap tiles and geocoding search require an active internet connection.)*
+
+**iPhone (Safari PWA — Add to Home Screen):**
+1. Open https://kolkata-one.netlify.app/ in **Safari**.
+2. Tap the **Share** button and choose **Add to Home Screen**.
+3. Kolkata One opens in standalone app mode and automatically pulls updated v1.1.0 web assets via its network-first Service Worker.
 
 ---
 
@@ -104,10 +123,10 @@ cd frontend && npm run build
 
 Made with love by **Team Akya**:
 
-1. **Dristi Singh**
-2. **Sauradeep Chakraborty**
-3. **Punj Pandey**
-4. **Agniva Majumder**
+1. **Dristi Singh** — [GitHub](https://github.com/codedbydristi)
+2. **Sauradeep Chakraborty** — [GitHub](https://github.com/sauradeepchakraborty06-ux)
+3. **Punj Pandey** — [GitHub](https://github.com/PUNJPANDEY)
+4. **Agniva Majumder** — [GitHub](https://github.com/agnivamajumder30)
 5. **Anisha Chakraborty**
 
 ---

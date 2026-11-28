@@ -63,7 +63,7 @@ export const ThemeSwitcher: React.FC = () => {
         )}
       </span>
 
-      <span className="text-xs font-bold tracking-tight hidden sm:inline">
+      <span className="text-xs font-bold tracking-tight hidden sm:inline lg:hidden xl:inline whitespace-nowrap">
         {isMidnight ? 'Midnight' : 'Cream'}
       </span>
     </button>

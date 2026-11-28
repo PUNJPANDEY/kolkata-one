@@ -12,22 +12,26 @@ import {
   AlertCircle,
   Info,
   Sparkles,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { useKolkataTheme } from '../context/themeCore';
+import { tr } from '../services/i18n';
 
 interface NavbarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   onToggleMobileMenu: () => void;
+  updateAvailableBadge?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   setActiveTab,
   onToggleMobileMenu,
+  updateAvailableBadge = false,
 }) => {
-  const { simpleMode, toggleSimpleMode, isMidnight } = useKolkataTheme();
+  const { simpleMode, toggleSimpleMode, isMidnight, language } = useKolkataTheme();
   const [statusOpen, setStatusOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -43,24 +47,24 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const navItems = simpleMode
     ? [
-        { id: 'home', label: 'Plan a Trip', icon: Home },
-        { id: 'transport', label: 'Ticket Costs', icon: Bus },
-        { id: 'explore', label: 'Places in Kolkata', icon: Landmark },
-        { id: 'insights', label: 'Travel Info', icon: Clock },
+        { id: 'home', label: tr(language, 'navHome'), icon: Home },
+        { id: 'transport', label: tr(language, 'navTransport'), icon: Bus },
+        { id: 'explore', label: tr(language, 'navExplore'), icon: Landmark },
+        { id: 'insights', label: tr(language, 'navInsights'), icon: Clock },
       ]
     : [
-        { id: 'home', label: 'Home', icon: Home },
-        { id: 'planner', label: 'Plan Route', icon: Tag },
-        { id: 'transport', label: 'Transport', icon: Bus },
-        { id: 'explore', label: 'Kolkata Explorer', icon: Landmark },
-        { id: 'insights', label: 'Data & Info', icon: Clock },
+        { id: 'home', label: tr(language, 'navHome'), icon: Home },
+        { id: 'planner', label: tr(language, 'navPlan'), icon: Tag },
+        { id: 'transport', label: tr(language, 'navTransport'), icon: Bus },
+        { id: 'explore', label: tr(language, 'navExplore'), icon: Landmark },
+        { id: 'insights', label: tr(language, 'navInsights'), icon: Clock },
       ];
 
   return (
     <header
-      className="sticky top-0 z-40 backdrop-blur-md border-b transition-colors duration-300"
+      className="sticky top-0 z-40 k1-glass-panel border-b transition-colors duration-300"
       style={{
-        backgroundColor: 'var(--k1-bg-glass)',
+        backgroundColor: 'var(--k1-bg-header)',
         borderColor: 'var(--k1-border)',
       }}
     >
@@ -92,7 +96,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               src="/assets/kolkata-one-logo.png"
               alt="Kolkata One — One City. Connected Movement."
               data-testid="header-official-logo"
-              className="h-10 sm:h-[54px] w-auto object-contain select-none transition-[filter] duration-300"
+              className="h-10 xl:h-[54px] w-auto object-contain select-none transition-[filter] duration-300"
               style={
                 isMidnight
                   ? {
@@ -108,7 +112,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Center Navigation Pills (Desktop) */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden lg:flex items-center gap-1.5 border-b pb-1"
+          className="hidden lg:flex items-center gap-1 xl:gap-1.5 border-b pb-1"
           style={{ borderColor: 'var(--k1-border)' }}
         >
           {navItems.map((item) => {
@@ -119,7 +123,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`relative px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`relative px-2.5 xl:px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   active ? 'shadow-sm' : 'hover:opacity-85'
                 }`}
                 style={{
@@ -127,7 +131,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   color: active ? '#FFFFFF' : 'var(--k1-text-primary)',
                 }}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{item.label}</span>
               </button>
             );
@@ -135,7 +139,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         {/* Right Controls: Simple Mode, Theme Switcher, Data Status Bell, Saved Commutes */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-2 shrink-0">
           <button
             type="button"
             onClick={toggleSimpleMode}
@@ -147,7 +151,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 : 'Enable Simple Mode for an easier, plain-language experience'
             }
             title={simpleMode ? 'Simple Mode is On (click for full options)' : 'Turn on Simple Mode'}
-            className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-full border text-[11px] sm:text-xs font-bold transition-all cursor-pointer select-none min-h-[36px] sm:min-h-[38px]"
+            className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 xl:px-3 py-1.5 rounded-full border text-[11px] sm:text-xs font-bold transition-all cursor-pointer select-none min-h-[36px] sm:min-h-[38px]"
             style={
               simpleMode
                 ? {
@@ -165,13 +169,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             }
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden min-[440px]:inline whitespace-nowrap">Simple Mode</span>
-            <span className="min-[440px]:hidden whitespace-nowrap">Simple</span>
+            <span className="hidden min-[440px]:inline lg:hidden xl:inline whitespace-nowrap">Simple Mode</span>
+            <span className="min-[440px]:hidden lg:inline xl:hidden whitespace-nowrap">Simple</span>
           </button>
 
           <ThemeSwitcher />
 
-          <div ref={popoverRef} className="relative">
+          <div ref={popoverRef} className="relative hidden sm:block">
             <button
               type="button"
               onClick={() => setStatusOpen((s) => !s)}
@@ -188,11 +192,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {statusOpen && (
               <div
-                className="absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl border p-4 z-50 text-xs space-y-2.5 k1-animate-modal"
+                className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl border p-4 z-50 text-xs space-y-2.5 k1-overlay-surface k1-animate-modal"
                 style={{
-                  backgroundColor: 'var(--k1-bg-surface)',
-                  borderColor: 'var(--k1-border)',
-                  boxShadow: 'var(--k1-shadow-card)',
+                  backgroundColor: 'var(--k1-bg-overlay)',
+                  borderColor: 'var(--k1-border-strong)',
                   color: 'var(--k1-text-primary)',
                 }}
               >
@@ -227,15 +230,45 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('saved')}
-            aria-label="Open Saved Commutes"
-            title="Saved Commutes"
-            className="w-9 h-9 rounded-full flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
+            aria-label={tr(language, 'navSaved')}
+            title={tr(language, 'navSaved')}
+            className="hidden sm:flex w-9 h-9 rounded-full items-center justify-center transition-transform active:scale-95 cursor-pointer"
             style={{
               backgroundColor: activeTab === 'saved' ? 'var(--k1-ink)' : 'var(--k1-primary)',
               color: activeTab === 'saved' ? 'var(--k1-bg-canvas)' : '#FFFFFF',
             }}
           >
             <Bookmark className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('settings')}
+            aria-label={tr(language, 'navSettings')}
+            title={tr(language, 'navSettings')}
+            data-testid="nav-settings-btn"
+            className="relative w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer"
+            style={
+              activeTab === 'settings'
+                ? {
+                    backgroundColor: 'var(--k1-primary)',
+                    borderColor: 'var(--k1-primary)',
+                    color: '#FFFFFF',
+                  }
+                : {
+                    backgroundColor: 'var(--k1-bg-surface)',
+                    borderColor: 'var(--k1-border)',
+                    color: 'var(--k1-text-primary)',
+                  }
+            }
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            {updateAvailableBadge && (
+              <span
+                className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full"
+                style={{ backgroundColor: 'var(--k1-emerald)' }}
+              />
+            )}
           </button>
         </div>
       </div>

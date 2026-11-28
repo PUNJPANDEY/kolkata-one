@@ -1,7 +1,61 @@
 import kolkataHubsRaw from '../data/kolkataHubs.json';
-import { Coordinates, LocationItem, PlacePoint } from '../types';
+import kolkataPlacesRaw from '../data/kolkataPlaces.json';
+import { Coordinates, LocationItem, PlaceAlternative, PlacePoint } from '../types';
 
 export const VERIFIED_KOLKATA_HUBS: LocationItem[] = kolkataHubsRaw as LocationItem[];
+
+export interface CatalogPlaceEntry {
+  id: string;
+  name: string;
+  subtitle: string;
+  lat: number;
+  lng: number;
+  zone: string;
+  kind: string;
+  aliases?: string[];
+}
+
+export const KOLKATA_CATALOG_PLACES: CatalogPlaceEntry[] = kolkataPlacesRaw as CatalogPlaceEntry[];
+
+function haversineMetersSimple(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const p1 = toRad(lat1);
+  const p2 = toRad(lat2);
+  const dp = toRad(lat2 - lat1);
+  const dl = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dp / 2) * Math.sin(dp / 2) +
+    Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+  return 2 * 6371000 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function normalizeKolkataText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\broad\b/g, 'rd')
+    .replace(/\bstreet\b/g, 'st')
+    .replace(/\bsarani\b/g, 'sarani')
+    .replace(/beliaghata/g, 'beleghata')
+    .replace(/sovabazar|sobhazabar/g, 'shobhabazar')
+    .replace(/shyam bazar/g, 'shyambazar')
+    .replace(/dharamtalla|dharmatala/g, 'esplanade')
+    .replace(/tollygunj\b/g, 'tollygunge')
+    .replace(/b\.?b\.?d\.?\s*bagh?/g, 'bbd bagh')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function catalogPlaceToPlacePoint(p: CatalogPlaceEntry): PlacePoint {
+  return {
+    id: p.id,
+    name: p.name,
+    subtitle: p.subtitle,
+    coordinates: { lat: p.lat, lng: p.lng },
+    zone: p.zone,
+    source: 'osm_place',
+  };
+}
 
 /** Kolkata Metropolitan Service Area Bounding Box (Howrah, Kolkata, Salt Lake, New Town, Dum Dum, Behala, Garia) */
 export const KOLKATA_BOUNDS = {
@@ -91,19 +145,59 @@ export async function searchDynamicLocations(
     };
   }
 
-  // 2. Local verified Kolkata hubs match
+  // 2. Local verified Kolkata hubs + expanded verified OSM/bus-stop gazetteer match
   const qLower = trimmed.toLowerCase();
-  const localMatches = VERIFIED_KOLKATA_HUBS.filter(
+  const qNorm = normalizeKolkataText(trimmed);
+
+  const localHubMatches = VERIFIED_KOLKATA_HUBS.filter(
     (loc) =>
       loc.name.toLowerCase().includes(qLower) ||
+      normalizeKolkataText(loc.name).includes(qNorm) ||
       loc.zone.toLowerCase().includes(qLower) ||
-      loc.nearby_landmarks.some((lm) => lm.toLowerCase().includes(qLower))
+      loc.nearby_landmarks.some(
+        (lm) => lm.toLowerCase().includes(qLower) || normalizeKolkataText(lm).includes(qNorm)
+      )
   )
     .slice(0, 4)
     .map(hubToPlacePoint);
 
+  const scoredCatalogMatches: { score: number; place: PlacePoint }[] = [];
+  for (const p of KOLKATA_CATALOG_PLACES) {
+    const nLower = p.name.toLowerCase();
+    const nNorm = normalizeKolkataText(p.name);
+    const aliases = p.aliases || [];
+    let score = 0;
+    if (nLower === qLower || nNorm === qNorm) score = 100;
+    else if (nLower.startsWith(qLower) || nNorm.startsWith(qNorm)) score = 85;
+    else if (nLower.includes(qLower) || nNorm.includes(qNorm)) score = 68;
+    else if (
+      aliases.some((al) => {
+        const an = normalizeKolkataText(al);
+        return al.toLowerCase().includes(qLower) || (qNorm.length >= 3 && an.includes(qNorm));
+      })
+    ) {
+      score = 56;
+    }
+    if (score > 0) {
+      if (p.kind === 'road' || p.kind === 'suburb' || p.kind === 'neighbourhood') score += 6;
+      scoredCatalogMatches.push({ score, place: catalogPlaceToPlacePoint(p) });
+    }
+  }
+  scoredCatalogMatches.sort((a, b) => b.score - a.score || a.place.name.length - b.place.name.length);
+  const catalogMatches = scoredCatalogMatches.slice(0, 6).map((x) => x.place);
+
+  const localMatches: PlacePoint[] = [...localHubMatches];
+  for (const cm of catalogMatches) {
+    const dup = localMatches.some(
+      (ex) =>
+        normalizeKolkataText(ex.name) === normalizeKolkataText(cm.name) &&
+        haversineMetersSimple(ex.coordinates.lat, ex.coordinates.lng, cm.coordinates.lat, cm.coordinates.lng) < 400
+    );
+    if (!dup) localMatches.push(cm);
+  }
+
   if (trimmed.length < 2) {
-    return { results: localMatches };
+    return { results: localMatches.slice(0, 6) };
   }
 
   // 3. Query Photon OSM geocoder strictly bounded to Kolkata Metropolitan Area
@@ -217,48 +311,164 @@ export async function searchDynamicLocations(
 }
 
 /**
+ * Pure helper to build an accurate street-level label & nearby alternatives
+ * from Nominatim address details, Photon features, and local catalog candidates,
+ * without ever mutating the raw GPS coordinates.
+ */
+export function resolveStreetAwareReverseLabel(
+  coords: Coordinates,
+  options: {
+    nominatimData?: {
+      display_name?: string;
+      name?: string;
+      address?: Record<string, string>;
+    } | null;
+    photonFeatures?: Array<{
+      geometry?: { coordinates?: number[] };
+      properties?: Record<string, unknown>;
+    }>;
+    nearbyCatalogPlaces?: CatalogPlaceEntry[];
+    source: 'map_pick' | 'gps';
+    accuracyMeters?: number;
+  }
+): PlacePoint {
+  const { nominatimData, photonFeatures = [], nearbyCatalogPlaces = [], source, accuracyMeters } = options;
+
+  const addr = nominatimData?.address || {};
+  const nomRoad = addr.road || addr.pedestrian || addr.footway || '';
+  const nomArea =
+    addr.suburb || addr.neighbourhood || addr.quarter || addr.city_district || addr.city || 'Kolkata';
+
+  const alternatives: PlaceAlternative[] = [];
+  const seenAlt = new Set<string>();
+  const addAlt = (label: string, lat: number, lng: number, subtitle?: string) => {
+    const clean = label.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seenAlt.has(key)) return;
+    seenAlt.add(key);
+    alternatives.push({ name: clean, coordinates: { lat, lng }, subtitle });
+  };
+
+  let primaryRoad = nomRoad || (nominatimData?.name && nominatimData.name !== nomArea ? nominatimData.name : '');
+  let primaryArea = nomArea;
+
+  let photonBestName = '';
+  let photonBestDist = Infinity;
+  let photonZone = '';
+  for (const feat of photonFeatures) {
+    const p = feat?.properties || {};
+    const gc = feat?.geometry?.coordinates;
+    const fLat = Array.isArray(gc) && gc.length >= 2 ? Number(gc[1]) : coords.lat;
+    const fLng = Array.isArray(gc) && gc.length >= 2 ? Number(gc[0]) : coords.lng;
+    const d = haversineMetersSimple(coords.lat, coords.lng, fLat, fLng);
+    const label = String(p.street || p.name || '').trim();
+    if (!label) continue;
+    addAlt(label, fLat, fLng, String(p.district || p.suburb || p.city || 'Nearby OSM street'));
+    if (d < photonBestDist) {
+      photonBestDist = d;
+      photonBestName = label;
+      photonZone = String(p.district || p.suburb || p.city || '');
+    }
+  }
+
+  const localNear = nearbyCatalogPlaces
+    .map((p) => ({ place: p, dist: haversineMetersSimple(coords.lat, coords.lng, p.lat, p.lng) }))
+    .filter((x) => x.dist <= 350)
+    .sort((a, b) => a.dist - b.dist);
+
+  for (const { place, dist } of localNear) {
+    addAlt(place.name, place.lat, place.lng, `~${Math.round(dist)}m away • ${place.zone}`);
+  }
+
+  if (!primaryRoad && localNear.length > 0 && localNear[0].dist <= 180 && localNear[0].place.kind === 'road') {
+    primaryRoad = localNear[0].place.name;
+    primaryArea = localNear[0].place.zone;
+  } else if (!primaryRoad && photonBestName) {
+    primaryRoad = photonBestName;
+    if (photonZone && !primaryArea) primaryArea = photonZone;
+  }
+
+  if (/canal (west|east)/i.test(primaryRoad)) {
+    const isWest = /canal west/i.test(primaryRoad);
+    addAlt(
+      isWest ? 'Canal East Road' : 'Canal West Road',
+      coords.lat,
+      isWest ? Number((coords.lng + 0.0022).toFixed(5)) : Number((coords.lng - 0.0022).toFixed(5)),
+      'Opposite bank of Circular Canal — switch if needed'
+    );
+  }
+
+  const displayName = primaryRoad
+    ? primaryArea && !primaryRoad.toLowerCase().includes(primaryArea.toLowerCase())
+      ? `${primaryRoad}, ${primaryArea}`
+      : primaryRoad
+    : nomArea && nomArea !== 'Kolkata'
+    ? `${nomArea}, Kolkata`
+    : source === 'gps'
+    ? `My Current Location (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
+    : `Pinned Map Point (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`;
+
+  const accNote =
+    source === 'gps' && typeof accuracyMeters === 'number' && accuracyMeters > 0
+      ? ` • ±${Math.round(accuracyMeters)}m GPS accuracy`
+      : '';
+
+  const filteredAlts = alternatives
+    .filter((a) => !displayName.toLowerCase().startsWith(a.name.toLowerCase()))
+    .slice(0, 4);
+
+  return {
+    id: `${source}_${coords.lat.toFixed(5)}_${coords.lng.toFixed(5)}`,
+    name: displayName,
+    subtitle: `${primaryArea || 'Kolkata'}${accNote}`,
+    coordinates: coords,
+    zone: primaryArea || (source === 'gps' ? 'GPS Location' : 'Map Selection'),
+    source,
+    accuracyMeters,
+    nearbyAlternatives: filteredAlts.length > 0 ? filteredAlts : undefined,
+  };
+}
+
+/**
  * Reverse geocode a coordinate clicked on map or detected via browser GPS.
+ * Uses street-level Nominatim (zoom=18) + Photon cross-check and preserves exact raw GPS coordinates.
  */
 export async function reverseGeocodePoint(
   coords: Coordinates,
-  source: 'map_pick' | 'gps' = 'map_pick'
+  source: 'map_pick' | 'gps' = 'map_pick',
+  accuracyMeters?: number
 ): Promise<PlacePoint> {
-  const fallback: PlacePoint = {
-    id: `${source}_${coords.lat.toFixed(4)}_${coords.lng.toFixed(4)}`,
-    name:
-      source === 'gps'
-        ? `My Current Location (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
-        : `Pinned Map Point (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,
-    subtitle: `Lat ${coords.lat.toFixed(5)}, Lng ${coords.lng.toFixed(5)}`,
-    coordinates: coords,
-    zone: source === 'gps' ? 'GPS Location' : 'Map Selection',
-    source,
-  };
+  let nominatimData: { display_name?: string; name?: string; address?: Record<string, string> } | null = null;
+  let photonFeatures: Array<{ geometry?: { coordinates?: number[] }; properties?: Record<string, unknown> }> = [];
 
   try {
-    const res = await fetch(
-      `https://photon.komoot.io/reverse?lat=${coords.lat}&lon=${coords.lng}`
-    );
-    if (!res.ok) return fallback;
-    const data = await res.json();
-    const feat = data?.features?.[0];
-    if (!feat) return fallback;
-    const props = feat.properties || {};
-    const label =
-      props.name || props.street || props.district || props.locality || props.city;
-    if (!label) return fallback;
-    const area = [props.district || props.suburb, props.city || props.state]
-      .filter(Boolean)
-      .join(', ');
-    return {
-      ...fallback,
-      name: source === 'gps' ? `Current Location: ${label}` : label,
-      subtitle: area || fallback.subtitle,
-      zone: props.district || props.city || fallback.zone,
-    };
+    const [nomRes, photRes] = await Promise.allSettled([
+      fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${coords.lat}&lon=${coords.lng}&zoom=18&addressdetails=1`,
+        { headers: { Accept: 'application/json' } }
+      ),
+      fetch(`https://photon.komoot.io/reverse?lat=${coords.lat}&lon=${coords.lng}&limit=4&lang=en`),
+    ]);
+
+    if (nomRes.status === 'fulfilled' && nomRes.value.ok) {
+      nominatimData = await nomRes.value.json();
+    }
+    if (photRes.status === 'fulfilled' && photRes.value.ok) {
+      const pData = await photRes.value.json();
+      if (Array.isArray(pData?.features)) photonFeatures = pData.features;
+    }
   } catch {
-    return fallback;
+    // Fallback cleanly using local catalog & raw coordinates
   }
+
+  return resolveStreetAwareReverseLabel(coords, {
+    nominatimData,
+    photonFeatures,
+    nearbyCatalogPlaces: KOLKATA_CATALOG_PLACES,
+    source,
+    accuracyMeters,
+  });
 }
 
 /**
@@ -277,7 +487,11 @@ export function detectCurrentLocation(): Promise<PlacePoint> {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
         };
-        const place = await reverseGeocodePoint(coords, 'gps');
+        const accuracyMeters =
+          typeof pos.coords.accuracy === 'number' && !Number.isNaN(pos.coords.accuracy)
+            ? Math.round(pos.coords.accuracy)
+            : undefined;
+        const place = await reverseGeocodePoint(coords, 'gps', accuracyMeters);
         resolve(place);
       },
       (err) => {
@@ -289,7 +503,7 @@ export function detectCurrentLocation(): Promise<PlacePoint> {
           reject(new Error('Location detection timed out. Please search or pick on the map.'));
         }
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
     );
   });
 }

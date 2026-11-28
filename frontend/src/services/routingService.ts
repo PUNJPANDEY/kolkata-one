@@ -733,6 +733,22 @@ function finalizeCandidate(
   };
 }
 
+function isDetourAccessHub(
+  origin: Coordinates,
+  dest: Coordinates,
+  accessPoint: Coordinates,
+  directM: number
+): boolean {
+  const accessM = haversineMetersCoords(origin.lat, origin.lng, accessPoint.lat, accessPoint.lng);
+  if (accessM <= 450) return false;
+  const remainingFromHub = haversineMetersCoords(accessPoint.lat, accessPoint.lng, dest.lat, dest.lng);
+  // Reject hubs that move significantly away from the destination on short/medium trips
+  if (directM < 6000 && remainingFromHub > directM + accessM * 0.35) {
+    return true;
+  }
+  return false;
+}
+
 function buildMetroCandidates(origin: PlacePoint, dest: PlacePoint): RawCandidate[] {
   const directM = haversineMetersCoords(
     origin.coordinates.lat,
@@ -762,7 +778,8 @@ function buildMetroCandidates(origin: PlacePoint, dest: PlacePoint): RawCandidat
         .filter((g): g is Extract<MetroGroupedSeg, { kind: 'ride' }> => g.kind === 'ride')
         .reduce((s, g) => s + g.distance_meters, 0);
 
-      if (dmOrig + dmDest > directM * 0.95 && dmOrig + dmDest > 2400 && directM < 5500) continue;
+      if (dmOrig + dmDest > directM * 0.85 && (dmOrig + dmDest > 1800 || directM < 4500)) continue;
+      if (isDetourAccessHub(origin.coordinates, dest.coordinates, { lat: ost.lat, lng: ost.lng }, directM)) continue;
       if (totalMetroM > directM * 2.5 + 2500) continue;
 
       const legs: TransitLeg[] = [];
@@ -1428,6 +1445,12 @@ function buildSpecialBackboneCandidates(origin: PlacePoint, dest: PlacePoint): R
       .sort((a, b) => a.dm - b.dm)
       .slice(0, 3);
 
+  const directM = haversineMetersCoords(
+    origin.coordinates.lat,
+    origin.coordinates.lng,
+    dest.coordinates.lat,
+    dest.coordinates.lng
+  );
   const origHubs = nearHubs(origin.coordinates);
   const destHubs = nearHubs(dest.coordinates);
   const results: RawCandidate[] = [];
@@ -1443,8 +1466,11 @@ function buildSpecialBackboneCandidates(origin: PlacePoint, dest: PlacePoint): R
     let foundVariant = false;
     for (const { hub: oh, dm: dmO } of origHubs) {
       if (dmO > 2500 || foundVariant) continue;
+      if (isDetourAccessHub(origin.coordinates, dest.coordinates, oh.coordinates, directM)) continue;
       for (const { hub: dh, dm: dmD } of destHubs) {
         if (dmD > 2500 || oh.id === dh.id) continue;
+        if (isDetourAccessHub(dest.coordinates, origin.coordinates, dh.coordinates, directM)) continue;
+        if (dmO + dmD > directM * 0.9 && directM < 5000) continue;
 
         const dist: Record<string, number> = { [oh.id]: 0 };
         const prev: Record<string, { u: string; e: BBEdge }> = {};
@@ -1644,6 +1670,8 @@ function buildSpecialBackboneCandidates(origin: PlacePoint, dest: PlacePoint): R
           .filter((l) => l.mode !== 'walking')
           .map((l) => l.line_name)
           .join('|');
+        const totalLegDistM = legs.reduce((s, lg) => s + (lg.distance_meters || 0), 0);
+        if (totalLegDistM > directM * 1.85 + 1400) continue;
         if (!seenSig.has(sig)) {
           seenSig.add(sig);
           const uniqueModes = Array.from(
@@ -1768,6 +1796,52 @@ function buildDirectSurfaceFallbacks(
 
   const crossesHooghly =
     (origin.coordinates.lng < 88.344) !== (dest.coordinates.lng < 88.344);
+
+  // Direct Shared Auto / E-Rickshaw corridor for practical 0.65 km – 5.8 km same-bank Kolkata trips
+  if (!crossesHooghly && directM >= 650 && directM <= 5800) {
+    const autoRoadM = Math.max(700, Math.round(directM * 1.24));
+    const autoKm = autoRoadM / 1000;
+    const autoDur = Math.max(6, Math.round((autoKm / 18.0) * 60 + 3));
+    const aFare = buildLegFareDetails('auto', autoKm);
+    results.push(
+      finalizeCandidate(
+        `direct_auto_${origin.id}_${dest.id}`,
+        'Shared Auto / E-Rickshaw (Direct Corridor)',
+        'Direct Point-to-Point Auto Stand Link',
+        [
+          {
+            leg_id: 'auto_direct_0',
+            mode: 'auto',
+            line_name: 'Shared Auto / E-Rickshaw (Toto) Corridor',
+            from_stop: origin.name,
+            to_stop: dest.name,
+            from_coordinates: origin.coordinates,
+            to_coordinates: dest.coordinates,
+            duration_minutes: autoDur,
+            fare_inr: aFare.amount_inr || 12,
+            fare_details: aFare,
+            walking_meters: 0,
+            distance_meters: autoRoadM,
+            instructions: `Take a direct shared auto or e-rickshaw (~${autoKm.toFixed(
+              1
+            )} km, ~${autoDur} min) toward ${dest.name}. Confirm stand board with the driver before boarding.`,
+            intermediate_stops: [],
+            schedule_frequency_min: 4,
+            crowd_status: 'Moderate',
+            status_label: 'ESTIMATED',
+            geometry: [
+              [origin.coordinates.lat, origin.coordinates.lng],
+              [dest.coordinates.lat, dest.coordinates.lng],
+            ],
+            service_category: 'Shared Auto / E-Rickshaw',
+          },
+        ],
+        false,
+        `Direct shared auto / Toto (${autoKm.toFixed(1)} km)`
+      )
+    );
+  }
+
   const walkBaseM = crossesHooghly
     ? haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, 22.5851, 88.3468) +
       haversineMetersCoords(22.5851, 88.3468, dest.coordinates.lat, dest.coordinates.lng)
@@ -1844,9 +1918,16 @@ function scoreAndRankOptions(
       weights.transfers * transNorm;
 
     if (preference === 'Best Overall') {
-      if (j.primary_modes.includes('metro')) score += 9;
-      else if (j.primary_modes.includes('ferry')) score += 5;
-      else if (j.primary_modes.includes('taxi')) score -= 10;
+      if (j.primary_modes.includes('metro')) {
+        score += (j.total_distance_meters ?? 0) >= 3800 ? 9 : 2;
+      } else if (j.primary_modes.includes('ferry')) {
+        score += 5;
+      } else if (j.primary_modes.includes('taxi')) {
+        score -= 10;
+      }
+      if (j.total_transfers === 0 && !j._unverified && j.primary_modes[0] !== 'taxi') {
+        score += 4;
+      }
       if (j._unverified) score -= 14;
     } else if (j._unverified) {
       score -= 8;

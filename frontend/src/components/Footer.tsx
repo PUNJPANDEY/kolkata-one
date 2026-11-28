@@ -7,13 +7,29 @@ interface FooterProps {
   onNavigate: (tab: string) => void;
 }
 
-const TEAM_AKYA_MEMBERS = [
-  'Dristi Singh',
-  'Sauradeep Chakraborty',
-  'Punj Pandey',
-  'Agniva Majumder',
-  'Anisha Chakraborty',
-] as const;
+interface TeamAkyaMember {
+  name: string;
+  githubUrl?: string;
+}
+
+const TEAM_AKYA_MEMBERS: readonly TeamAkyaMember[] = [
+  { name: 'Dristi Singh', githubUrl: 'https://github.com/codedbydristi' },
+  { name: 'Sauradeep Chakraborty', githubUrl: 'https://github.com/sauradeepchakraborty06-ux' },
+  { name: 'Punj Pandey', githubUrl: 'https://github.com/PUNJPANDEY' },
+  { name: 'Agniva Majumder', githubUrl: 'https://github.com/agnivamajumder30' },
+  { name: 'Anisha Chakraborty' },
+];
+
+const GitHubMark: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+    className={className}
+  >
+    <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.57.1.78-.25.78-.55 0-.27-.01-1.17-.02-2.12-3.2.69-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18.92-.26 1.9-.39 2.88-.39.98 0 1.96.13 2.88.39 2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.8 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.66.79.55C20.21 21.38 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5Z" />
+  </svg>
+);
 
 /**
  * Editorial Footer anchored at the bottom of Kolkata One, pairing the official
@@ -51,7 +67,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   return (
     <footer
       data-testid="site-footer"
-      className="relative z-10 border-t backdrop-blur-md transition-colors duration-300"
+      className="relative z-10 border-t k1-glass-panel transition-colors duration-300"
       style={{
         backgroundColor: 'var(--k1-bg-glass)',
         borderColor: 'var(--k1-border)',
@@ -148,6 +164,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <span>Made with love by Team Akya</span>
           </div>
 
+          <p
+            data-testid="iphone-a2hs-tip"
+            className="text-[11px] text-center"
+            style={{ color: 'var(--k1-text-muted)' }}
+          >
+            iPhone: Open in Safari → Share → <strong style={{ color: 'var(--k1-text-secondary)' }}>Add to Home Screen</strong>
+          </p>
+
           <button
             type="button"
             data-testid="meet-team-btn"
@@ -178,27 +202,27 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             aria-labelledby="team-akya-modal-title"
             data-testid="team-akya-modal"
             onClick={() => setTeamModalOpen(false)}
-            className="fixed inset-0 z-[1060] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-[1060] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-md rounded-3xl border overflow-hidden shadow-2xl k1-animate-modal"
+              className="relative w-full max-w-md rounded-3xl border overflow-hidden flex flex-col max-h-[90dvh] my-auto shadow-2xl k1-overlay-surface k1-animate-modal"
               style={{
-                backgroundColor: 'var(--k1-bg-surface)',
+                backgroundColor: 'var(--k1-bg-overlay)',
                 borderColor: 'var(--k1-border-strong)',
                 color: 'var(--k1-text-primary)',
               }}
             >
               <div
                 aria-hidden="true"
-                className="h-[3px] w-full"
+                className="h-[3px] w-full shrink-0"
                 style={{
                   background:
                     'linear-gradient(90deg, rgba(1,66,62,0.85) 0%, rgba(249,168,20,0.85) 55%, rgba(200,35,44,0.75) 100%)',
                 }}
               />
 
-              <div className="p-5 sm:p-6 space-y-5">
+              <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <img
@@ -257,12 +281,12 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   Built together with care for the people and streets of Kolkata — one city, connected movement.
                 </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-2">
                   {TEAM_AKYA_MEMBERS.map((member) => (
                     <div
-                      key={member}
+                      key={member.name}
                       data-testid="team-akya-member"
-                      className="px-4 py-3 rounded-2xl border flex items-center gap-2.5"
+                      className="px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-2"
                       style={{
                         backgroundColor: 'var(--k1-bg-elevated)',
                         borderColor: isMidnight
@@ -270,14 +294,37 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                           : 'rgba(1, 66, 62, 0.16)',
                       }}
                     >
-                      <span
-                        aria-hidden="true"
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: isMidnight ? '#A7F3D0' : '#01423E' }}
-                      />
-                      <span className="text-sm font-bold tracking-tight">
-                        {member}
-                      </span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: isMidnight ? '#A7F3D0' : '#01423E' }}
+                        />
+                        <span className="text-sm font-bold tracking-tight truncate">
+                          {member.name}
+                        </span>
+                      </div>
+
+                      {member.githubUrl && (
+                        <a
+                          href={member.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`${member.name} GitHub profile`}
+                          title={`GitHub: ${member.githubUrl.replace('https://github.com/', '@')}`}
+                          data-testid={`team-github-${member.name.toLowerCase().replace(/\s+/g, '-')}`}
+                          className="w-8 h-8 rounded-full border flex items-center justify-center shrink-0 transition-opacity hover:opacity-80"
+                          style={{
+                            backgroundColor: 'var(--k1-bg-surface)',
+                            borderColor: isMidnight
+                              ? 'rgba(167, 243, 208, 0.25)'
+                              : 'rgba(1, 66, 62, 0.22)',
+                            color: isMidnight ? '#A7F3D0' : '#01423E',
+                          }}
+                        >
+                          <GitHubMark className="w-4 h-4" />
+                        </a>
+                      )}
                     </div>
                   ))}
                 </div>
