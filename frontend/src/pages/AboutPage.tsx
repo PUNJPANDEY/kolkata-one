@@ -6,7 +6,7 @@ export const AboutPage: React.FC = () => {
     {
       role: 'Frontend & Experience Design',
       name: 'Team AKYA Frontend Lead',
-      focus: 'Cream & Midnight paper design system, living Kolkata illustrations, Leaflet mapping, and Floating Navigation HUD.',
+      focus: 'Cream & Midnight paper design system, living Kolkata illustrations, MapLibre vector mapping, and Floating Navigation HUD.',
     },
     {
       role: 'Backend, Fares & Feasibility Engine',

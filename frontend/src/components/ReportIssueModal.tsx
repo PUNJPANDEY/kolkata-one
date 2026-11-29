@@ -134,7 +134,17 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
         ) : (
           <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto">
             <p className="text-xs leading-relaxed" style={{ color: 'var(--k1-text-secondary)' }}>
-              No login or personal data needed. Reports are tagged <strong>Community Reported</strong> locally and can optionally prefill a public GitHub issue for Team AKYA.
+              No login or personal data needed. Reports are tagged <strong>Community Reported</strong> locally and can optionally prefill a public GitHub issue for Team AKYA. Base-map street &amp; commercial shop labels are rendered from OpenStreetMap tiles —{' '}
+              <a
+                href="https://www.openstreetmap.org/fixthemap"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold"
+                style={{ color: 'var(--k1-primary)' }}
+              >
+                report outdated map labels on OpenStreetMap
+              </a>
+              .
             </p>
 
             <div>

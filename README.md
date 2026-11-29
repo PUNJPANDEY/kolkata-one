@@ -4,7 +4,7 @@
   <h1>Kolkata One</h1>
   <p><strong>One City. Connected Movement.</strong><br/>Smart Multimodal Urban Mobility Platform for Kolkata &amp; Howrah by <strong>Team AKYA</strong></p>
 
-  🌐 **Live Website:** https://kolkata-one.netlify.app/ &nbsp;|&nbsp; 📱 **Android APK (v1.1.1):** [Download KolkataOne-v1.1.1.apk](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.1/KolkataOne-v1.1.1.apk) &nbsp;|&nbsp; 📋 [Changelog](CHANGELOG.md)
+  🌐 **Live Website:** https://kolkata-one.netlify.app/ &nbsp;|&nbsp; 📱 **Android APK (v1.1.2):** [Download KolkataOne-v1.1.2.apk](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.2/KolkataOne-v1.1.2.apk) &nbsp;|&nbsp; 📋 [Changelog](CHANGELOG.md)
 </div>
 
 ---
@@ -48,6 +48,11 @@
 
 ---
 
+## What's New in v1.1.2
+
+- **Map Engine Upgrade (`Leaflet → MapLibre GL JS`):** Replaced raster Leaflet tiles with GPU-accelerated MapLibre GL JS + OpenFreeMap vector tiles (with smooth `0° / 35°` tilt, rotation, and automatic OSM/2D fallback) alongside direct upstream OpenStreetMap `Fix map` attribution links.
+- **In-App Update Notices (Android APK, iPhone PWA & Desktop):** Checks official published GitHub Releases on launch and resume (filtering out drafts/prereleases), displays a non-intrusive update notice with **Check for Updates** and **Maybe Later** (per-version dismissal), and preserves manual Android APK verification & network-first PWA Service Worker updates (`sw.js`).
+
 ## What's New in v1.1.1
 
 - **Route Data Integrity Audit & Repair:** Removed unverified fallback bus routes (`fallback_bus_*`), proximity-guessed direct auto corridors (`direct_auto_*`), and synthetic >1.15 km feeder-auto legs across both backend and frontend routing engines. Added explicit verification provenance (`VERIFIED`, `PARTIALLY_VERIFIED`, `UNVERIFIED`, `INACTIVE`), retired conflated `transitNetwork.json` shortcuts (`bus_s12_express`, `bus_215a_corridor`, unverified feeder autos), quarantined `17` incomplete-stop highway gaps from normal routing, and enforced `"No verified direct bus route found."` / `"Shared-auto service not verified for this journey."` honest unavailable reporting.
@@ -64,7 +69,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full details:
 
 ## Technologies Used
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Lucide Icons, Recharts, Leaflet (OpenStreetMap tiles)
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Lucide Icons, Recharts, MapLibre GL JS (OpenFreeMap OpenStreetMap vector tiles + 2D fallback)
 - **Backend:** Python, FastAPI, Pydantic, Uvicorn
 - **Serverless & Hosting:** Netlify, Netlify Functions (`api.mts` bundled with `esbuild`)
 - **Android Wrapper:** Capacitor (`com.teamakya.kolkataone`)
@@ -72,16 +77,16 @@ See [CHANGELOG.md](CHANGELOG.md) for full details:
 
 ---
 
-## Android APK & iPhone Home Screen App (v1.1.1)
+## Android APK & iPhone Home Screen App (v1.1.2)
 
-An installable Android release APK (`com.teamakya.kolkataone`, Android 7.0+) signed with Team AKYA's release key (supports direct in-place upgrade from v1.0.0 and v1.1.0) is available on GitHub Releases:
+An installable Android release APK (`com.teamakya.kolkataone`, Android 7.0+) signed with Team AKYA's release key (supports direct in-place upgrade from v1.0.0, v1.1.0, and v1.1.1) is available on GitHub Releases:
 
-- **Download Latest APK (v1.1.1):** [`KolkataOne-v1.1.1.apk`](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.1/KolkataOne-v1.1.1.apk)
-- **v1.1.1 Release Notes:** https://github.com/PUNJPANDEY/kolkata-one/releases/tag/v1.1.1
-- **Previous Releases:** [`KolkataOne-v1.1.0.apk`](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.0/KolkataOne-v1.1.0.apk) | [`KolkataOne-v1.0.0.apk`](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.0.0/KolkataOne-v1.0.0.apk)
+- **Download Latest APK (v1.1.2):** [`KolkataOne-v1.1.2.apk`](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.2/KolkataOne-v1.1.2.apk)
+- **v1.1.2 Release Notes:** https://github.com/PUNJPANDEY/kolkata-one/releases/tag/v1.1.2
+- **Previous Releases:** [`KolkataOne-v1.1.1.apk`](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.1/KolkataOne-v1.1.1.apk) | [`KolkataOne-v1.1.0.apk`](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.0/KolkataOne-v1.1.0.apk) | [`KolkataOne-v1.0.0.apk`](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.0.0/KolkataOne-v1.0.0.apk)
 
 **How to install on Android:**
-1. Download `KolkataOne-v1.1.1.apk` on your Android phone (or tap **Update Now** inside v1.1.0 from Settings → Check for Updates).
+1. Download `KolkataOne-v1.1.2.apk` on your Android phone (or tap **Check for Updates** inside v1.1.1).
 2. Tap the APK file and enable **Install unknown apps** for your browser or file manager if prompted.
 3. Tap **Install** and launch **Kolkata One**. *(OpenStreetMap tiles and geocoding search require an active internet connection.)*
 

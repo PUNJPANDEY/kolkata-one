@@ -10,7 +10,44 @@ export const ALLOWED_APK_URL_PREFIX =
   'https://github.com/PUNJPANDEY/kolkata-one/releases/download/';
 
 const UPDATE_CACHE_KEY = 'kolkata_one_update_check_v1';
+const DISMISSED_UPDATE_VERSION_KEY = 'kolkata_one_dismissed_update_version_v1';
 const CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+let inFlightCheck: Promise<{ update: AvailableUpdateInfo | null; error?: string; fromCache?: boolean }> | null = null;
+
+export interface AuthoritativeReleaseInfo {
+  versionName: string;
+  versionCode: number;
+  tagName: string;
+  releaseTitle: string;
+  releaseDescription: string;
+  releaseNotes: string[];
+  releaseDate: string;
+  apkDownloadUrl: string;
+  webUpdateUrl: string;
+  releaseUrl: string;
+  releaseStatus: string;
+}
+
+export function isUpdateDismissedForVersion(latestVersion: string): boolean {
+  if (typeof localStorage === 'undefined' || !latestVersion) return false;
+  try {
+    const dismissed = localStorage.getItem(DISMISSED_UPDATE_VERSION_KEY);
+    if (!dismissed) return false;
+    // Dismissed only if the dismissed version is equal to or newer than latestVersion
+    return !isNewerVersion(latestVersion, dismissed);
+  } catch {
+    return false;
+  }
+}
+
+export function dismissUpdateForVersion(latestVersion: string): void {
+  if (typeof localStorage === 'undefined' || !latestVersion) return;
+  try {
+    localStorage.setItem(DISMISSED_UPDATE_VERSION_KEY, latestVersion.replace(/^v/i, '').trim());
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 export interface InstalledAppInfo {
   packageName: string;
@@ -171,50 +208,145 @@ export async function checkForAppUpdate(options?: {
 }): Promise<{ update: AvailableUpdateInfo | null; error?: string; fromCache?: boolean }> {
   const force = options?.force ?? false;
   const fetchFn = options?.fetchFn ?? (typeof fetch !== 'undefined' ? fetch : undefined);
-  const installed = await getInstalledAppInfo();
 
-  if (!force && typeof localStorage !== 'undefined') {
-    try {
-      const raw = localStorage.getItem(UPDATE_CACHE_KEY);
-      if (raw) {
-        const cached = JSON.parse(raw) as { checkedAt: number; releases: GitHubReleaseRecord[] };
-        if (Date.now() - cached.checkedAt < CHECK_COOLDOWN_MS && Array.isArray(cached.releases)) {
-          return {
-            update: pickReleaseUpdateInfo(cached.releases, installed.versionName),
-            fromCache: true,
-          };
+  if (!force && !options?.fetchFn && inFlightCheck) {
+    return inFlightCheck;
+  }
+
+  const runCheck = async (): Promise<{ update: AvailableUpdateInfo | null; error?: string; fromCache?: boolean }> => {
+    const installed = await getInstalledAppInfo();
+
+    if (!force && typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(UPDATE_CACHE_KEY);
+        if (raw) {
+          const cached = JSON.parse(raw) as { checkedAt: number; releases: GitHubReleaseRecord[] };
+          if (Date.now() - cached.checkedAt < CHECK_COOLDOWN_MS && Array.isArray(cached.releases)) {
+            return {
+              update: pickReleaseUpdateInfo(cached.releases, installed.versionName),
+              fromCache: true,
+            };
+          }
         }
+      } catch {
+        // Ignore corrupt cache
       }
-    } catch {
-      // Ignore corrupt cache
     }
-  }
 
-  if (!fetchFn) {
-    return { update: null, error: 'Network fetch unavailable.' };
-  }
+    if (!fetchFn) {
+      return { update: null, error: 'Network fetch unavailable.' };
+    }
 
-  try {
-    const res = await fetchFn(GITHUB_RELEASES_API, {
-      headers: { Accept: 'application/vnd.github+json' },
-    });
-    if (!res.ok) {
+    const withTimeout = (): AbortSignal | undefined =>
+      typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(5000) : undefined;
+
+    try {
+      const res = await fetchFn(GITHUB_RELEASES_API, {
+        headers: { Accept: 'application/vnd.github+json' },
+        signal: withTimeout(),
+      });
+      if (res.ok) {
+        const releases = (await res.json()) as GitHubReleaseRecord[];
+        if (typeof localStorage !== 'undefined' && Array.isArray(releases)) {
+          localStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify({ checkedAt: Date.now(), releases }));
+        }
+        return { update: pickReleaseUpdateInfo(releases, installed.versionName) };
+      }
+      // If GitHub API returns 403/5xx, fall back strictly to published official manifest/endpoint
+      const fallback = await fetchPublishedManifestUpdate(fetchFn, installed.versionName, withTimeout());
+      if (fallback) return { update: fallback };
       return {
         update: null,
         error: res.status === 403 ? 'GitHub API rate limit reached; try again later.' : `Update check HTTP ${res.status}`,
       };
+    } catch (err) {
+      const fallback = await fetchPublishedManifestUpdate(fetchFn, installed.versionName, withTimeout());
+      if (fallback) return { update: fallback };
+      return {
+        update: null,
+        error: err instanceof Error ? err.message : 'Unable to reach GitHub Releases while offline.',
+      };
     }
-    const releases = (await res.json()) as GitHubReleaseRecord[];
-    if (typeof localStorage !== 'undefined' && Array.isArray(releases)) {
-      localStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify({ checkedAt: Date.now(), releases }));
-    }
-    return { update: pickReleaseUpdateInfo(releases, installed.versionName) };
-  } catch (err) {
-    return {
-      update: null,
-      error: err instanceof Error ? err.message : 'Unable to reach GitHub Releases while offline.',
-    };
+  };
+
+  if (!force && !options?.fetchFn) {
+    inFlightCheck = runCheck().finally(() => {
+      inFlightCheck = null;
+    });
+    return inFlightCheck;
   }
+  return runCheck();
+}
+
+async function fetchPublishedManifestUpdate(
+  fetchFn: typeof fetch,
+  currentVersion: string,
+  signal?: AbortSignal
+): Promise<AvailableUpdateInfo | null> {
+  const urls = Capacitor.isNativePlatform()
+    ? ['https://kolkata-one.netlify.app/api/releases/latest', 'https://kolkata-one.netlify.app/release-manifest.json']
+    : ['/api/releases/latest', '/release-manifest.json'];
+
+  for (const url of urls) {
+    try {
+      const res = await fetchFn(url, { cache: 'no-store', signal });
+      if (!res.ok) continue;
+      const m = (await res.json()) as Partial<AuthoritativeReleaseInfo>;
+      if (!m || m.releaseStatus !== 'published' || !m.versionName) continue;
+      const parsed = parseSemver(m.versionName);
+      if (!parsed) continue;
+      const latestVersion = `${parsed.major}.${parsed.minor}.${parsed.patch}`;
+      const hasUpdate = isNewerVersion(latestVersion, currentVersion);
+      return {
+        currentVersion,
+        latestVersion,
+        releaseTitle: m.releaseTitle || `Kolkata One v${latestVersion}`,
+        releaseNotes:
+          (Array.isArray(m.releaseNotes) && m.releaseNotes.length > 0
+            ? m.releaseNotes.join(' • ')
+            : m.releaseDescription) || 'Stability improvements, routing upgrades & UI refinements.',
+        releaseUrl: m.releaseUrl || GITHUB_RELEASES_PAGE,
+        apkDownloadUrl: m.apkDownloadUrl && isAllowedApkAssetUrl(m.apkDownloadUrl) ? m.apkDownloadUrl : null,
+        apkSizeBytes: 0,
+        publishedAt: m.releaseDate,
+        hasUpdate,
+      };
+    } catch {
+      // Try next source
+    }
+  }
+  return null;
+}
+
+export async function fetchAuthoritativeReleaseInfo(): Promise<AuthoritativeReleaseInfo> {
+  const baseUrl = Capacitor.isNativePlatform() ? 'https://kolkata-one.netlify.app' : '';
+  for (const url of [`${baseUrl}/api/releases/latest`, `${baseUrl}/release-manifest.json`]) {
+    try {
+      const res = await fetch(url, {
+        cache: 'no-store',
+        signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(3500) : undefined,
+      });
+      if (res.ok) {
+        const data = (await res.json()) as AuthoritativeReleaseInfo;
+        if (data?.versionName) return data;
+      }
+    } catch {
+      // try next
+    }
+  }
+  return {
+    versionName: CURRENT_APP_VERSION,
+    versionCode: 3,
+    tagName: `v${CURRENT_APP_VERSION}`,
+    releaseTitle: `Kolkata One v${CURRENT_APP_VERSION}`,
+    releaseDescription: 'Smart urban mobility updates for Kolkata & Howrah.',
+    releaseNotes: ['Includes verified transit datasets, MapLibre vector maps, and reliability enhancements.'],
+    releaseDate: '2026-11-29',
+    apkDownloadUrl: `https://github.com/PUNJPANDEY/kolkata-one/releases/download/v${CURRENT_APP_VERSION}/KolkataOne-v${CURRENT_APP_VERSION}.apk`,
+    webUpdateUrl: 'https://kolkata-one.netlify.app/?update=1',
+    releaseUrl: `https://github.com/PUNJPANDEY/kolkata-one/releases/tag/v${CURRENT_APP_VERSION}`,
+    releaseStatus: 'candidate',
+  };
 }
 
 export async function downloadAndPrepareNativeApk(

@@ -7,6 +7,7 @@ import { FALLBACK_INSIGHTS } from '../../src/services/api';
 import { computeLocalJourneyPlan } from '../../src/services/routingService';
 import { haversineMeters } from '../../src/services/routeProgress';
 import type { LocationItem, PlacePoint, TransitMode } from '../../src/types';
+import releaseManifestRaw from '../../public/release-manifest.json';
 
 function resolvePlacePoint(
   point?: Partial<PlacePoint>,
@@ -56,14 +57,20 @@ function searchHubs(query: string): LocationItem[] {
 /**
  * Netlify Functions backend handler serving `/api/*` directly alongside the SPA.
  * Ensures zero 404/HTML-rewrite errors for `/api/health`, `/api/locations`,
- * `/api/mobility-insights`, and `/api/journeys/plan` on kolkata-one.netlify.app.
+ * `/api/mobility-insights`, `/api/releases/latest`, and `/api/journeys/plan`.
  */
 export default async (req: Request): Promise<Response> => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '');
 
+  const corsHeaders = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  };
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, { status: 204 });
+    return new Response(null, { status: 204, headers: corsHeaders });
   }
 
   if (req.method === 'GET' && path === '/api/health') {
@@ -102,6 +109,63 @@ export default async (req: Request): Promise<Response> => {
 
   if (req.method === 'GET' && path === '/api/mobility-insights') {
     return Response.json(FALLBACK_INSIGHTS);
+  }
+
+  if (req.method === 'GET' && path === '/api/releases/latest') {
+    const manifest = releaseManifestRaw as Record<string, unknown>;
+    try {
+      const res = await fetch('https://api.github.com/repos/PUNJPANDEY/kolkata-one/releases/latest', {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'KolkataOne-UpdateService/1.1.2' },
+      });
+      if (res.ok) {
+        const gh = (await res.json()) as {
+          tag_name?: string;
+          name?: string;
+          body?: string;
+          published_at?: string;
+          html_url?: string;
+          draft?: boolean;
+          prerelease?: boolean;
+          assets?: Array<{ name?: string; browser_download_url?: string }>;
+        };
+        if (gh.tag_name && !gh.draft && !gh.prerelease) {
+          const versionName = gh.tag_name.replace(/^v/i, '').trim();
+          const apkAsset = (gh.assets || []).find((a) => String(a.name || '').toLowerCase().endsWith('.apk'));
+          const notes = String(gh.body || '')
+            .split('\n')
+            .map((l) => l.replace(/^[-*•]\s*/, '').trim())
+            .filter((l) => l.length > 0 && !l.startsWith('#') && !l.startsWith('Direct Android'))
+            .slice(0, 6);
+          return Response.json(
+            {
+              versionName,
+              versionCode: Number(manifest.versionCode || 3),
+              tagName: gh.tag_name,
+              releaseTitle: gh.name || `Kolkata One ${gh.tag_name}`,
+              releaseDescription: notes[0] || String(manifest.releaseDescription || ''),
+              releaseNotes: notes.length > 0 ? notes : (manifest.releaseNotes as string[]) || [],
+              releaseDate: String(gh.published_at || manifest.releaseDate || '').slice(0, 10),
+              apkDownloadUrl:
+                apkAsset?.browser_download_url ||
+                `https://github.com/PUNJPANDEY/kolkata-one/releases/download/${gh.tag_name}/KolkataOne-${gh.tag_name}.apk`,
+              webUpdateUrl: `https://kolkata-one.netlify.app/?update=1&version=${encodeURIComponent(versionName)}`,
+              releaseUrl: gh.html_url || `https://github.com/PUNJPANDEY/kolkata-one/releases/tag/${gh.tag_name}`,
+              releaseStatus: 'published',
+            },
+            { headers: { ...corsHeaders, 'Cache-Control': 'public, max-age=120' } }
+          );
+        }
+      }
+    } catch {
+      // Fallback cleanly to bundled release manifest
+    }
+    return Response.json(
+      {
+        ...manifest,
+        releaseUrl: `https://github.com/PUNJPANDEY/kolkata-one/releases/tag/${String(manifest.tagName || 'v1.1.1')}`,
+      },
+      { headers: { ...corsHeaders, 'Cache-Control': 'public, max-age=120' } }
+    );
   }
 
   if (req.method === 'POST' && path === '/api/journeys/plan') {

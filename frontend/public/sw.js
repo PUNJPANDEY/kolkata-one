@@ -4,7 +4,7 @@
 // 2. Cache-First ONLY for immutable hashed Vite /assets/* files.
 // 3. Strictly Network-Only (never cached) for /api/*, OSM map tiles, Photon/Nominatim geocoders, and GitHub API.
 
-const CACHE_NAME = 'kolkata-one-shell-v1.1.1';
+const CACHE_NAME = 'kolkata-one-shell-v1.1.2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -45,8 +45,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-First for navigation documents & manifest so Home Screen PWA gets new releases immediately
-  if (req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('index.html') || url.pathname.endsWith('manifest.webmanifest')) {
+  // Network-First for navigation documents, manifest & release-manifest so PWA never serves stale release info
+  if (
+    req.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname.endsWith('index.html') ||
+    url.pathname.endsWith('manifest.webmanifest') ||
+    url.pathname.endsWith('release-manifest.json')
+  ) {
     event.respondWith(
       fetch(req, { cache: 'no-store' })
         .then((resp) => {

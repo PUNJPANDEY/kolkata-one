@@ -2,6 +2,21 @@
 
 All notable changes to **Kolkata One** by **Team AKYA** are documented in this file.
 
+## [1.1.2] - 2026-11-29
+
+### Added
+- **Map Engine Upgrade (`Leaflet → MapLibre GL JS` + `OpenFreeMap`):**
+  - Replaced raster Leaflet tiles with GPU-accelerated vector rendering via `maplibre-gl`, `MapComponent.tsx`, `mapTileConfig.ts`, and `index.css` styling (`@import "maplibre-gl/dist/maplibre-gl.css"`).
+  - Configured zero-API-key **OpenFreeMap** vector styles (`positron` for Heritage Cream mode, `dark` for Midnight Indigo mode) backed by OpenStreetMap + OpenMapTiles data, plus automatic OSM raster fallback inside MapLibre and `Map2DFallback.tsx` if WebGL is unavailable.
+  - Preserved all transit hub markers, multi-mode route polylines, transfer nodes, Origin/Destination pins, live GPS tracking, map click-to-pick, fullscreen mode, zoom/fit controls, and added smooth camera rotation & optional `0° / 35°` corridor tilt.
+- **In-App Update Notices (Android APK, iPhone PWA & Desktop):**
+  - Added lightweight, zero-credential in-app update notices (`InAppUpdateNoticeModal.tsx`, `updateService.ts`) triggered on app launch and background resume when a newer published stable GitHub Release is detected.
+  - Enforces draft/prerelease exclusion, `6h` cooldown + in-flight request deduplication, active turn-by-turn navigation deferral, **Check for Updates** handoff to the manual updater, and persistent **Maybe Later** per-version dismissal until a newer stable release ships.
+  - Added `ReleaseAnnouncementModal.tsx` and network-first `release-manifest.json` caching inside `public/sw.js` so PWA installations always discover new releases cleanly.
+- **OSM Base-Map Label Attribution & Data Freshness Audit:** Audited commercial POI labels on base-map tiles (`Kankurgachi P-41, CIT Road`: upstream OpenStreetMap `node/9566133417` vs live tenant **The Belgian Waffle Co.**), confirmed zero stale retail POIs in local datasets, and added direct upstream OpenStreetMap [`Fix map`](https://www.openstreetmap.org/fixthemap) links inside `mapTileConfig.ts` and `ReportIssueModal.tsx`.
+
+---
+
 ## [1.1.1] - 2026-11-29
 
 ### Changed
@@ -16,6 +31,12 @@ All notable changes to **Kolkata One** by **Team AKYA** are documented in this f
   - Removed synthetic `"Local Bus / Arterial Corridor (Route Number Unverified)"` (`fallback_bus_*`), proximity-guessed `"Shared Auto / E-Rickshaw (Direct Corridor)"` (`direct_auto_*`), and fabricated >1.15 km `"Feeder Auto"` Metro/hub legs from both `backend/services/graph_engine.py` and `frontend/src/services/routingService.ts`.
   - Added `matchVerifiedAutoCorridors` / `match_verified_auto_corridors` stand-to-stand shared-auto matching gated strictly on `verification_status === 'VERIFIED'`, `service_status === 'ACTIVE'`, 400m stand proximity, and stop order.
   - Updated mode feasibility and unavailable UI copy to display explicit honest messages (`"No verified direct bus route found."` and `"Shared-auto service not verified for this journey."`) whenever no verified route exists.
+
+- **Map Engine Upgrade (`Leaflet → MapLibre GL JS` + `OpenFreeMap`):**
+  - Replaced raster Leaflet tiles with GPU-accelerated vector rendering via `maplibre-gl`, `MapComponent.tsx`, `mapTileConfig.ts`, and `index.css` styling (`@import "maplibre-gl/dist/maplibre-gl.css"`).
+  - Configured zero-API-key **OpenFreeMap** vector styles (`positron` for Heritage Cream mode, `dark` for Midnight Indigo mode) backed by OpenStreetMap + OpenMapTiles data, plus automatic OSM raster fallback inside MapLibre and `Map2DFallback.tsx` if WebGL is unavailable.
+  - Preserved all transit hub markers, multi-mode route polylines, transfer nodes, Origin/Destination pins, live GPS tracking, map click-to-pick, fullscreen mode, zoom/fit controls, and added smooth camera rotation & optional `0° / 35°` corridor tilt.
+- **OSM Base-Map Label Attribution & Data Freshness Audit (v1.1.1):** Audited commercial POI labels on Leaflet base-map tiles (specifically Kankurgachi `P-41, CIT Road`: upstream OpenStreetMap `node/9566133417` still carries `"Kathleen Cake Shop"` from `2023-09-30` while verified live tenant is **The Belgian Waffle Co.**); confirmed zero stale retail POIs exist in local `kolkataPlaces.json`/`kolkataHubs.json` or Service Worker cache (`sw.js` bypasses cross-origin tiles), and added direct upstream OpenStreetMap [`Fix map`](https://www.openstreetmap.org/fixthemap) links inside `mapTileConfig.ts` and `ReportIssueModal.tsx` without altering transit overlays or map provider.
 
 ---
 

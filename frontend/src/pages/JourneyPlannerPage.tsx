@@ -56,6 +56,7 @@ interface JourneyPlannerPageProps {
   initialOrigin: PlacePoint;
   initialDestination: PlacePoint;
   showHero?: boolean;
+  onNavigationActiveChange?: (active: boolean) => void;
 }
 
 type PlannerSubTab = 'plan' | 'status' | 'fares' | 'map';
@@ -65,6 +66,7 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
   initialOrigin,
   initialDestination,
   showHero = true,
+  onNavigationActiveChange,
 }) => {
   const { simpleMode, isMidnight, language } = useKolkataTheme();
   const [originPlace, setOriginPlace] = useState<PlacePoint | null>(initialOrigin);
@@ -87,6 +89,10 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
   const [pickTarget, setPickTarget] = useState<'origin' | 'destination' | null>(null);
   const [navigatingJourney, setNavigatingJourney] = useState<JourneyOption | null>(null);
   const [activeNavPosition, setActiveNavPosition] = useState<Coordinates | null>(null);
+
+  useEffect(() => {
+    onNavigationActiveChange?.(Boolean(navigatingJourney));
+  }, [navigatingJourney, onNavigationActiveChange]);
 
   const executePlan = useCallback(
     async (

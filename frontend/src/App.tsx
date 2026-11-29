@@ -14,11 +14,17 @@ import { LocationItem, PlacePoint } from './types';
 import { KolkataSceneBackdrop } from './components/KolkataSceneBackdrop';
 import { Footer } from './components/Footer';
 import { UpdateBannerModal } from './components/UpdateBannerModal';
+import { InAppUpdateNoticeModal } from './components/InAppUpdateNoticeModal';
 import { WhatsNewModal } from './components/WhatsNewModal';
+import { ReleaseAnnouncementModal } from './components/ReleaseAnnouncementModal';
 import {
+  AuthoritativeReleaseInfo,
   AvailableUpdateInfo,
   checkForAppUpdate,
+  dismissUpdateForVersion,
+  fetchAuthoritativeReleaseInfo,
   getInstalledAppInfo,
+  isUpdateDismissedForVersion,
 } from './services/updateService';
 import {
   ACK_VERSION_KEY,
@@ -70,11 +76,14 @@ export function App() {
   const [installedVersion, setInstalledVersion] = useState<string>(CURRENT_APP_VERSION);
   const [isNativeAndroid, setIsNativeAndroid] = useState<boolean>(false);
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdateInfo | null>(null);
+  const [noticeUpdate, setNoticeUpdate] = useState<AvailableUpdateInfo | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState<boolean>(false);
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [updateStatusMsg, setUpdateStatusMsg] = useState<string | null>(null);
   const [whatsNewNote, setWhatsNewNote] = useState<ReleaseNoteEntry | null>(null);
+  const [releaseAnnouncement, setReleaseAnnouncement] = useState<AuthoritativeReleaseInfo | null>(null);
   const [pwaUpdatedBanner, setPwaUpdatedBanner] = useState<boolean>(false);
+  const [isNavigatingJourney, setIsNavigatingJourney] = useState<boolean>(false);
 
   useEffect(() => {
     async function load() {
@@ -88,6 +97,15 @@ export function App() {
 
   useEffect(() => {
     let active = true;
+
+    const runPassiveUpdateCheck = async () => {
+      const { update } = await checkForAppUpdate({ force: false });
+      if (!active || !update?.hasUpdate) return;
+      if (!isUpdateDismissedForVersion(update.latestVersion)) {
+        setNoticeUpdate(update);
+      }
+    };
+
     (async () => {
       const info = await getInstalledAppInfo();
       if (!active) return;
@@ -96,17 +114,31 @@ export function App() {
       const pendingNote = evaluateWhatsNewPrompt(info.versionName);
       if (pendingNote) setWhatsNewNote(pendingNote);
 
-      const { update } = await checkForAppUpdate({ force: false });
-      if (active && update?.hasUpdate) {
-        setAvailableUpdate(update);
-      }
+      await runPassiveUpdateCheck();
     })();
 
     const onPwaUpdate = () => setPwaUpdatedBanner(true);
     window.addEventListener('k1-pwa-updated', onPwaUpdate);
+
+    const onResumeCheck = () => {
+      if (document.visibilityState === 'visible') {
+        runPassiveUpdateCheck().catch(() => undefined);
+      }
+    };
+    document.addEventListener('visibilitychange', onResumeCheck);
+    window.addEventListener('focus', onResumeCheck);
+
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('update') === '1') {
+      fetchAuthoritativeReleaseInfo().then((rel) => {
+        if (active) setReleaseAnnouncement(rel);
+      });
+    }
+
     return () => {
       active = false;
       window.removeEventListener('k1-pwa-updated', onPwaUpdate);
+      document.removeEventListener('visibilitychange', onResumeCheck);
+      window.removeEventListener('focus', onResumeCheck);
     };
   }, []);
 
@@ -187,6 +219,7 @@ export function App() {
             initialOrigin={plannerOrigin}
             initialDestination={plannerDestination}
             showHero={activeTab === 'home'}
+            onNavigationActiveChange={setIsNavigatingJourney}
           />
         )}
 
@@ -226,6 +259,9 @@ export function App() {
             updateStatusMessage={updateStatusMsg}
             onManualUpdateCheck={handleManualUpdateCheck}
             onOpenWhatsNew={() => setWhatsNewNote(getReleaseNoteForVersion(installedVersion))}
+            onOpenReleaseAnnouncement={() => {
+              fetchAuthoritativeReleaseInfo().then((rel) => setReleaseAnnouncement(rel));
+            }}
           />
         )}
       </main>
@@ -239,21 +275,37 @@ export function App() {
 
       {pwaUpdatedBanner && (
         <div
-          className="fixed bottom-4 left-4 right-4 sm:right-auto z-[1070] rounded-2xl border px-4 py-2.5 text-xs flex items-center justify-between sm:justify-start gap-3 k1-overlay-surface k1-animate-modal"
+          className="fixed bottom-4 left-4 right-4 sm:right-auto z-[1070] rounded-2xl border px-4 py-2.5 text-xs flex flex-wrap items-center justify-between sm:justify-start gap-3 k1-overlay-surface k1-animate-modal"
           style={{
             backgroundColor: 'var(--k1-bg-overlay)',
             borderColor: 'var(--k1-emerald)',
             color: 'var(--k1-text-primary)',
           }}
         >
-          <span className="font-bold">New web update ready.</span>
+          <span className="font-bold">
+            {isNavigatingJourney
+              ? 'New web update ready — safe to reload once your journey ends.'
+              : 'New web update ready.'}
+          </span>
+          {!isNavigatingJourney && (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-3 py-1 rounded-lg text-white font-extrabold cursor-pointer"
+              style={{ backgroundColor: 'var(--k1-emerald)' }}
+            >
+              Reload
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => window.location.reload()}
-            className="px-3 py-1 rounded-lg text-white font-extrabold cursor-pointer"
-            style={{ backgroundColor: 'var(--k1-emerald)' }}
+            onClick={() => {
+              fetchAuthoritativeReleaseInfo().then((rel) => setReleaseAnnouncement(rel));
+            }}
+            className="font-bold underline cursor-pointer"
+            style={{ color: 'var(--k1-primary)' }}
           >
-            Reload
+            Release Info
           </button>
           <button
             type="button"
@@ -264,6 +316,21 @@ export function App() {
             Dismiss
           </button>
         </div>
+      )}
+
+      {noticeUpdate?.hasUpdate && !isNavigatingJourney && !availableUpdate?.hasUpdate && !whatsNewNote && (
+        <InAppUpdateNoticeModal
+          update={noticeUpdate}
+          onCheckForUpdates={() => {
+            setNoticeUpdate(null);
+            setActiveTab('settings');
+            handleManualUpdateCheck();
+          }}
+          onMaybeLater={() => {
+            dismissUpdateForVersion(noticeUpdate.latestVersion);
+            setNoticeUpdate(null);
+          }}
+        />
       )}
 
       {availableUpdate?.hasUpdate && !updateDismissed && (
@@ -278,6 +345,14 @@ export function App() {
         <WhatsNewModal
           note={whatsNewNote}
           onAcknowledge={handleAcknowledgeWhatsNew}
+        />
+      )}
+
+      {releaseAnnouncement && (
+        <ReleaseAnnouncementModal
+          release={releaseAnnouncement}
+          isNativeAndroid={isNativeAndroid}
+          onClose={() => setReleaseAnnouncement(null)}
         />
       )}
     </div>

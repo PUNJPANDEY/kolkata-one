@@ -7,10 +7,27 @@ export interface ReleaseNoteEntry {
   bugFixes: string[];
 }
 
-export const CURRENT_APP_VERSION = '1.1.1';
+export const CURRENT_APP_VERSION = '1.1.2';
 export const ACK_VERSION_KEY = 'kolkata_one_last_ack_version_v1';
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '1.1.2': {
+    version: '1.1.2',
+    releaseDate: '2026-11-29',
+    title: 'MapLibre Vector Maps & In-App Update Notices',
+    newFeatures: [
+      'Upgraded the interactive transit map engine from Leaflet to MapLibre GL JS (OpenFreeMap vector tiles + automatic 2D/OSM fallback) with 0°/35° corridor tilt and smooth rotation.',
+      'Added automatic in-app update notices on app launch and resume with Check for Updates and Maybe Later controls, plus the Latest Release Info view.',
+      'Added upstream OpenStreetMap Fix map attribution links inside MapLibre and Report Issue dialogs.',
+    ],
+    improvements: [
+      'Added network-first release-manifest caching in the PWA Service Worker so Home Screen installations discover new releases promptly.',
+      'Preserved active turn-by-turn navigation without interrupting trips with update modals or reloads.',
+    ],
+    bugFixes: [
+      'Prevented draft/prerelease GitHub Releases and unverified manifest entries from triggering false update announcements.',
+    ],
+  },
   '1.1.1': {
     version: '1.1.1',
     releaseDate: '2026-11-29',

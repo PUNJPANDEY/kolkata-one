@@ -1,0 +1,16 @@
+{
+  "versionName": "1.1.2",
+  "versionCode": 4,
+  "tagName": "v1.1.2",
+  "releaseTitle": "Kolkata One v1.1.2 — MapLibre Vector Maps & In-App Update Notices",
+  "releaseDescription": "Upgraded transit map engine to MapLibre GL JS (OpenFreeMap vector tiles + 2D fallback) and added zero-overhead in-app update notices.",
+  "releaseNotes": [
+    "Upgraded interactive transit map rendering from Leaflet raster tiles to MapLibre GL JS vector tiles (OpenFreeMap) with 0°/35° camera tilt, rotation, and automatic OSM/2D fallback.",
+    "Added automatic in-app update notices on launch and background resume with Check for Updates and Maybe Later controls.",
+    "Added direct OpenStreetMap Fix map attribution links for upstream POI corrections without altering verified Kolkata transit data."
+  ],
+  "releaseDate": "2026-11-29",
+  "apkDownloadUrl": "https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.2/KolkataOne-v1.1.2.apk",
+  "webUpdateUrl": "https://kolkata-one.netlify.app/?update=1&version=1.1.2",
+  "releaseStatus": "published"
+}

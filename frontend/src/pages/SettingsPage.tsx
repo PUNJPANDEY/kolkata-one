@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   AlertCircle,
   BookOpen,
+  Bell,
+  ExternalLink,
 } from 'lucide-react';
 import {
   GLASS_INTENSITY_PRESETS,
@@ -22,6 +24,7 @@ import { tr } from '../services/i18n';
 import { CURRENT_APP_VERSION } from '../services/releaseNotes';
 import { getCommunityReports } from '../services/reportService';
 import { ReportIssueModal } from '../components/ReportIssueModal';
+import { GITHUB_RELEASES_PAGE } from '../services/updateService';
 
 interface SettingsPageProps {
   installedVersionLabel?: string;
@@ -29,6 +32,7 @@ interface SettingsPageProps {
   updateStatusMessage?: string | null;
   onManualUpdateCheck?: () => Promise<void> | void;
   onOpenWhatsNew?: () => void;
+  onOpenReleaseAnnouncement?: () => void;
 }
 
 const INTENSITIES: { id: LiquidGlassIntensity; label: string; desc: string }[] = [
@@ -43,6 +47,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   updateStatusMessage,
   onManualUpdateCheck,
   onOpenWhatsNew,
+  onOpenReleaseAnnouncement,
 }) => {
   const {
     theme,
@@ -452,6 +457,38 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <span>{tr(language, 'whatsNew')}</span>
               </button>
             )}
+
+            {onOpenReleaseAnnouncement && (
+              <button
+                type="button"
+                onClick={onOpenReleaseAnnouncement}
+                data-testid="open-release-announcement-btn"
+                className="px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--k1-bg-elevated)',
+                  borderColor: 'var(--k1-border)',
+                  color: 'var(--k1-text-primary)',
+                }}
+              >
+                <Bell className="w-3.5 h-3.5" style={{ color: 'var(--k1-primary)' }} />
+                <span>Latest Release Info</span>
+              </button>
+            )}
+
+            <a
+              href={GITHUB_RELEASES_PAGE}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5"
+              style={{
+                backgroundColor: 'var(--k1-bg-elevated)',
+                borderColor: 'var(--k1-border)',
+                color: 'var(--k1-text-secondary)',
+              }}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Official Download Page</span>
+            </a>
           </div>
         </section>
       </div>
