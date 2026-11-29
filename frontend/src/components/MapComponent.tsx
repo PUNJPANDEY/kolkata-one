@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Map as MapLibreMap,
@@ -104,6 +104,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({
 }) => {
   const { isMidnight, simpleMode } = useKolkataTheme();
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapHostElRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const popupRef = useRef<Popup | null>(null);
   const activeBoundsRef = useRef<LngLatBounds | null>(null);
@@ -111,6 +112,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({
   const styleReadyRef = useRef(false);
   const rasterFallbackRef = useRef(false);
   const styleErrorCountRef = useRef(0);
+  const styleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pickCallbackRef = useRef(onMapPick);
   const pickTargetRef = useRef(pickTarget);
@@ -503,10 +505,33 @@ export const MapComponent: React.FC<MapComponentProps> = ({
     [buildFeatureCollections]
   );
 
+  // Keep a single persistent MapLibre host element across inline <-> fullscreen portal switches
+  useLayoutEffect(() => {
+    if (webglFailed) return;
+    const slot = mapContainerRef.current;
+    if (!slot) return;
+    if (!mapHostElRef.current) {
+      const host = document.createElement('div');
+      host.style.width = '100%';
+      host.style.height = '100%';
+      mapHostElRef.current = host;
+    }
+    if (mapHostElRef.current.parentNode !== slot) {
+      slot.appendChild(mapHostElRef.current);
+      if (mapRef.current) {
+        try {
+          mapRef.current.resize();
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }, [expanded, webglFailed]);
+
   // Initialize MapLibre GL Map once
   useEffect(() => {
     if (webglFailed) return;
-    const container = mapContainerRef.current;
+    const container = mapHostElRef.current || mapContainerRef.current;
     if (!container || mapRef.current) return;
 
     const tileCfg = resolveMapTileConfig(overlayStateRef.current.isMidnight);
@@ -553,12 +578,50 @@ export const MapComponent: React.FC<MapComponentProps> = ({
         .addTo(map);
     };
 
+    const clearStyleTimeout = () => {
+      if (styleTimeoutRef.current) {
+        clearTimeout(styleTimeoutRef.current);
+        styleTimeoutRef.current = null;
+      }
+    };
+
+    const triggerRasterFallback = () => {
+      if (rasterFallbackRef.current) return;
+      clearStyleTimeout();
+      rasterFallbackRef.current = true;
+      styleReadyRef.current = false;
+      setTileStatus('fallback');
+      const cfg = resolveMapTileConfig(overlayStateRef.current.isMidnight);
+      try {
+        map.setStyle(
+          buildRasterFallbackStyle(
+            cfg.rasterFallbackUrl,
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix map</a>) | KOLKATA ONE',
+            overlayStateRef.current.isMidnight
+          )
+        );
+      } catch {
+        setTileStatus('error');
+      }
+    };
+
+    if (tileCfg.usesVectorTiles) {
+      clearStyleTimeout();
+      styleTimeoutRef.current = setTimeout(() => {
+        if (!styleReadyRef.current && !rasterFallbackRef.current) {
+          triggerRasterFallback();
+        }
+      }, 6000);
+    }
+
     map.on('style.load', () => {
+      clearStyleTimeout();
       styleReadyRef.current = true;
       ensureAndSyncLayers(map, true);
     });
 
     map.on('load', () => {
+      clearStyleTimeout();
       styleReadyRef.current = true;
       ensureAndSyncLayers(map, true);
       setTileStatus(rasterFallbackRef.current ? 'fallback' : 'ok');
@@ -649,28 +712,22 @@ export const MapComponent: React.FC<MapComponentProps> = ({
 
     map.on('error', (ev: { error?: { message?: string } }) => {
       const msg = String(ev?.error?.message || '').toLowerCase();
-      if (msg.includes('webgl') || msg.includes('context') || msg.includes('worker')) {
+      if (
+        msg.includes('webgl') ||
+        msg.includes('context') ||
+        msg.includes('worker') ||
+        msg.includes('failed to initialize')
+      ) {
+        clearStyleTimeout();
         setFallbackReason('MapLibre WebGL/Worker unavailable — switched to 2D fallback map');
         setWebglFailed(true);
         return;
       }
       styleErrorCountRef.current += 1;
-      const cfg = resolveMapTileConfig(overlayStateRef.current.isMidnight);
-      if (!rasterFallbackRef.current && styleErrorCountRef.current >= 2) {
-        rasterFallbackRef.current = true;
-        styleReadyRef.current = false;
-        setTileStatus('fallback');
-        try {
-          map.setStyle(
-            buildRasterFallbackStyle(
-              cfg.rasterFallbackUrl,
-              '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix map</a>) | KOLKATA ONE',
-              overlayStateRef.current.isMidnight
-            )
-          );
-        } catch {
-          setTileStatus('error');
-        }
+      // Fall back immediately if the vector style itself failed to load (1st error while !styleReadyRef),
+      // or after 2 tile/resource errors once a vector style has loaded.
+      if (!rasterFallbackRef.current && (!styleReadyRef.current || styleErrorCountRef.current >= 2)) {
+        triggerRasterFallback();
       } else if (rasterFallbackRef.current && styleErrorCountRef.current >= 5) {
         setTileStatus('error');
       }
@@ -679,10 +736,17 @@ export const MapComponent: React.FC<MapComponentProps> = ({
     const canvasEl = map.getCanvas();
     const onContextLost = (ev: Event) => {
       ev.preventDefault();
+      clearStyleTimeout();
       setFallbackReason('GPU context lost — switched to 2D fallback map');
       setWebglFailed(true);
     };
+    const onContextError = () => {
+      clearStyleTimeout();
+      setFallbackReason('WebGL context creation failed — switched to 2D fallback map');
+      setWebglFailed(true);
+    };
     canvasEl.addEventListener('webglcontextlost', onContextLost);
+    canvasEl.addEventListener('webglcontextcreationerror', onContextError);
 
     mapRef.current = map;
 
@@ -717,9 +781,11 @@ export const MapComponent: React.FC<MapComponentProps> = ({
     observer?.observe(container);
 
     return () => {
+      clearStyleTimeout();
       if (resizeTimer) clearTimeout(resizeTimer);
       observer?.disconnect();
       canvasEl.removeEventListener('webglcontextlost', onContextLost);
+      canvasEl.removeEventListener('webglcontextcreationerror', onContextError);
       if (popupRef.current) {
         popupRef.current.remove();
         popupRef.current = null;
@@ -747,7 +813,33 @@ export const MapComponent: React.FC<MapComponentProps> = ({
     styleErrorCountRef.current = 0;
     setTileStatus('ok');
 
+    if (styleTimeoutRef.current) {
+      clearTimeout(styleTimeoutRef.current);
+      styleTimeoutRef.current = null;
+    }
+
     const cfg = resolveMapTileConfig(isMidnight);
+    if (cfg.usesVectorTiles) {
+      styleTimeoutRef.current = setTimeout(() => {
+        if (!styleReadyRef.current && !rasterFallbackRef.current && mapRef.current) {
+          rasterFallbackRef.current = true;
+          styleReadyRef.current = false;
+          setTileStatus('fallback');
+          try {
+            mapRef.current.setStyle(
+              buildRasterFallbackStyle(
+                cfg.rasterFallbackUrl,
+                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix map</a>) | KOLKATA ONE',
+                isMidnight
+              )
+            );
+          } catch {
+            setTileStatus('error');
+          }
+        }
+      }, 6000);
+    }
+
     map.setStyle(
       cfg.inlineStyle ||
         cfg.styleUrl ||
