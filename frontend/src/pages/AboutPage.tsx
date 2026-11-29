@@ -169,7 +169,7 @@ export const AboutPage: React.FC = () => {
               ESTIMATED FARES
             </span>
             <p className="leading-relaxed" style={{ color: 'var(--k1-text-secondary)' }}>
-              405 OSM-verified Kolkata/Howrah bus route directions (WB 2018 stage &amp; WBTC AC ranges), shared autos, and metered yellow taxis (Notification 2529-WT: ₹30 + ₹15/km). Verified 2026-11-26.
+              388 verified Kolkata/Howrah bus route directions from OpenStreetMap (WB 2018 stage &amp; WBTC AC ranges; 17 highway-gap express relations excluded), and metered yellow taxis (Notification 2529-WT: ₹30 + ₹15/km). Audited 2026-11-29.
             </p>
           </div>
           <div

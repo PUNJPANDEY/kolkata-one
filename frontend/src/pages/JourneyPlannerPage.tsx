@@ -561,9 +561,9 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
           >
             <div>
               <strong style={{ color: 'var(--k1-text-primary)' }}>Corridor Advisories: </strong>
-              Kolkata Metro Green &amp; Blue lines run on official frequency tables. WBTC buses &amp;
-              shared autos operate on regular street corridors; Trams remain restricted to core
-              heritage central tracks.
+              Kolkata Metro Green &amp; Blue lines run on official frequency tables. Verified
+              city buses run on mapped OSM alignments; Trams remain restricted to core heritage
+              central tracks, and unverified shared-auto guesses are disabled.
             </div>
             <button
               type="button"
@@ -595,7 +595,7 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
               <span className="font-bold block" style={{ color: 'var(--k1-amber)' }}>
                 Estimated Ranges (₹)
               </span>
-              OSRM distance-calibrated WBTC Bus, Shared Auto, and Metered Yellow Taxi.
+              Verified WBTC / private bus stage slabs &amp; Metered Yellow Taxi (2529-WT).
             </div>
             <div>
               <span className="font-bold block" style={{ color: 'var(--k1-primary)' }}>

@@ -10,11 +10,15 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from data.locations import LOCATIONS_DB, get_all_locations
 from data.network import TRANSIT_LINES, WALKING_LINKS
 from data.transit_datasets import (
+    AUTO_CORRIDORS,
+    AUTO_DATASET,
+    AUTO_STANDS,
     BUS_DATASET,
     BUS_ROUTES,
     BUS_STOPS,
     METRO_DATASET,
     STOP_TO_BUS_ROUTES,
+    is_route_verified_and_active,
 )
 from models.schemas import (
     AccessibilityInfo,
@@ -317,6 +321,14 @@ class MultimodalGraphEngine:
     def _build_graph(self) -> Dict[str, List[Dict[str, Any]]]:
         adj: Dict[str, List[Dict[str, Any]]] = {loc_id: [] for loc_id in self.locations}
         for line_id, line in self.lines.items():
+            # Strictly exclude unverified/inactive lines and any summary bus/auto shortcuts;
+            # live bus and shared-auto matching is governed exclusively by verified datasets.
+            if (
+                line.get("verification_status", "VERIFIED") != "VERIFIED"
+                or line.get("service_status", "ACTIVE") != "ACTIVE"
+                or line.get("mode") in ("bus", "auto")
+            ):
+                continue
             stops = line["stops"]
             mode = line["mode"]
             freq = line["frequency_min"]
@@ -621,8 +633,8 @@ class MultimodalGraphEngine:
 
     def _build_metro_candidates(self, origin_loc: Location, dest_loc: Location) -> List[Dict[str, Any]]:
         direct_m = haversine_meters(origin_loc.coordinates, dest_loc.coordinates)
-        # Skip impractical Metro-with-feeder detours when direct surface distance is tiny (<1.6 km) unless walkable <=850m
-        max_access_m = 1000.0 if direct_m < 2200 else 3200.0
+        # Only offer walkable Metro station access (<= 1150m); never fabricate unverified feeder autos.
+        max_access_m = 1000.0 if direct_m < 2200 else 1150.0
         orig_metros = self.find_nearest_metro_stations(origin_loc.coordinates, max_m=max_access_m, limit=3)
         dest_metros = self.find_nearest_metro_stations(dest_loc.coordinates, max_m=max_access_m, limit=3)
         if not orig_metros or not dest_metros:
@@ -658,45 +670,22 @@ class MultimodalGraphEngine:
                     continue
 
                 legs: List[Dict[str, Any]] = []
-                # Access leg from origin to ost
+                # Access leg from origin to ost (walking only unless verified feeder exists)
+                if dm_orig > 1150:
+                    continue
                 if dm_orig > 15:
                     oc = Coordinates(lat=ost["lat"], lng=ost["lng"])
-                    if dm_orig <= 1150:
-                        w_min = max(1, round(dm_orig / 75))
-                        legs.append(_make_walk_leg(
-                            len(legs),
-                            origin_loc.name,
-                            ost["name"],
-                            origin_loc.coordinates,
-                            oc,
-                            dm_orig,
-                            w_min,
-                            f"Walk {dm_orig}m ({w_min} min) to {ost['name']} ({ost['short_line']}).",
-                        ))
-                    else:
-                        a_min = max(6, round((dm_orig * 1.28 / 1000.0) / 18.0 * 60.0 + 3))
-                        f_det = build_leg_fare_details("auto", dm_orig * 1.28 / 1000.0)
-                        legs.append({
-                            "leg_id": f"metro_access_auto_{len(legs)}",
-                            "mode": "auto",
-                            "line_name": f"Feeder Auto / E-Rickshaw to {ost['name']}",
-                            "from_stop": origin_loc.name,
-                            "to_stop": ost["name"],
-                            "from_coordinates": _coord_dict(origin_loc.coordinates),
-                            "to_coordinates": _coord_dict(oc),
-                            "duration_minutes": a_min,
-                            "fare_inr": f_det["amount_inr"],
-                            "fare_details": f_det,
-                            "walking_meters": 0,
-                            "distance_meters": int(round(dm_orig * 1.28)),
-                            "instructions": f"Take a shared auto / Toto ({round(dm_orig * 1.28 / 1000, 1)} km, ~{a_min} min) to {ost['name']}.",
-                            "intermediate_stops": [],
-                            "schedule_frequency_min": 4,
-                            "crowd_status": "Moderate",
-                            "status_label": "ESTIMATED",
-                            "geometry": [[origin_loc.coordinates.lat, origin_loc.coordinates.lng], [oc.lat, oc.lng]],
-                            "service_category": "Shared Auto Feeder",
-                        })
+                    w_min = max(1, round(dm_orig / 75))
+                    legs.append(_make_walk_leg(
+                        len(legs),
+                        origin_loc.name,
+                        ost["name"],
+                        origin_loc.coordinates,
+                        oc,
+                        dm_orig,
+                        w_min,
+                        f"Walk {dm_orig}m ({w_min} min) to {ost['name']} ({ost['short_line']}).",
+                    ))
 
                 # Metro ride & interchange legs
                 line_titles = []
@@ -748,20 +737,20 @@ class MultimodalGraphEngine:
                         v_st = _METRO_STATIONS[grp["to_id"]]
                         edge = grp["edge"]
                         same_sys = edge.get("same_system", True)
-                        mode_ix = "walking" if same_sys else "auto"
+                        mode_ix = "walking"
                         f_det = build_leg_fare_details(mode_ix, edge["distance_meters"] / 1000.0)
                         legs.append({
                             "leg_id": f"metro_ix_{len(legs)}",
                             "mode": mode_ix,
-                            "line_name": "Metro Interchange" if same_sys else "Surface Station Link (Kavi Subhash Blue Closed)",
+                            "line_name": "Metro Interchange" if same_sys else "Surface Station Walk (Kavi Subhash Blue Closed)",
                             "from_stop": u_st["name"],
                             "to_stop": v_st["name"],
                             "from_coordinates": {"lat": u_st["lat"], "lng": u_st["lng"]},
                             "to_coordinates": {"lat": v_st["lat"], "lng": v_st["lng"]},
-                            "duration_minutes": edge["duration"],
+                            "duration_minutes": edge["duration"] if same_sys else max(16, edge["duration"]),
                             "fare_inr": f_det["amount_inr"],
                             "fare_details": f_det,
-                            "walking_meters": edge.get("walking_meters", 0),
+                            "walking_meters": edge.get("walking_meters", 0) or edge["distance_meters"],
                             "distance_meters": edge["distance_meters"],
                             "instructions": edge["note"],
                             "intermediate_stops": [],
@@ -772,44 +761,21 @@ class MultimodalGraphEngine:
                         })
 
                 # Egress leg from dst to dest_loc
+                if dm_dest > 1150:
+                    continue
                 if dm_dest > 15:
                     dc = Coordinates(lat=dst["lat"], lng=dst["lng"])
-                    if dm_dest <= 1150:
-                        w_min = max(1, round(dm_dest / 75))
-                        legs.append(_make_walk_leg(
-                            len(legs),
-                            dst["name"],
-                            dest_loc.name,
-                            dc,
-                            dest_loc.coordinates,
-                            dm_dest,
-                            w_min,
-                            f"Exit {dst['name']} and walk {dm_dest}m ({w_min} min) to {dest_loc.name}.",
-                        ))
-                    else:
-                        a_min = max(6, round((dm_dest * 1.28 / 1000.0) / 18.0 * 60.0 + 3))
-                        f_det = build_leg_fare_details("auto", dm_dest * 1.28 / 1000.0)
-                        legs.append({
-                            "leg_id": f"metro_egress_auto_{len(legs)}",
-                            "mode": "auto",
-                            "line_name": f"Last-Mile Auto / E-Rickshaw from {dst['name']}",
-                            "from_stop": dst["name"],
-                            "to_stop": dest_loc.name,
-                            "from_coordinates": _coord_dict(dc),
-                            "to_coordinates": _coord_dict(dest_loc.coordinates),
-                            "duration_minutes": a_min,
-                            "fare_inr": f_det["amount_inr"],
-                            "fare_details": f_det,
-                            "walking_meters": 0,
-                            "distance_meters": int(round(dm_dest * 1.28)),
-                            "instructions": f"Exit {dst['name']} and take a shared auto / Toto ({round(dm_dest * 1.28 / 1000, 1)} km, ~{a_min} min) to {dest_loc.name}.",
-                            "intermediate_stops": [],
-                            "schedule_frequency_min": 4,
-                            "crowd_status": "Moderate",
-                            "status_label": "ESTIMATED",
-                            "geometry": [[dc.lat, dc.lng], [dest_loc.coordinates.lat, dest_loc.coordinates.lng]],
-                            "service_category": "Shared Auto Feeder",
-                        })
+                    w_min = max(1, round(dm_dest / 75))
+                    legs.append(_make_walk_leg(
+                        len(legs),
+                        dst["name"],
+                        dest_loc.name,
+                        dc,
+                        dest_loc.coordinates,
+                        dm_dest,
+                        w_min,
+                        f"Exit {dst['name']} and walk {dm_dest}m ({w_min} min) to {dest_loc.name}.",
+                    ))
 
                 cand = self._finalize_candidate(
                     route_id=f"metro_{ost['id']}_{dst['id']}",
@@ -858,6 +824,8 @@ class MultimodalGraphEngine:
         seen_route_nums: Set[str] = set()
 
         for ridx, rt in enumerate(BUS_ROUTES):
+            if not is_route_verified_and_active(rt):
+                continue
             sids = rt["stop_ids"]
             best_pair = None
             best_score = 10**9
@@ -1294,59 +1262,13 @@ class MultimodalGraphEngine:
                     legs: List[Dict[str, Any]] = []
                     o_hub = self.locations[ohid]
                     d_hub = self.locations[dhid]
+                    if dm_o > 1150 or dm_d > 1150:
+                        continue
                     if dm_o > 15:
-                        if dm_o <= 1150:
-                            legs.append(_make_walk_leg(0, origin_loc.name, o_hub.name, origin_loc.coordinates, o_hub.coordinates, dm_o, max(1, round(dm_o / 75)), f"Walk {dm_o}m to {o_hub.name}."))
-                        else:
-                            a_min = max(6, round((dm_o * 1.25 / 1000.0) / 18.0 * 60.0 + 3))
-                            fd = build_leg_fare_details("auto", dm_o / 1000.0)
-                            legs.append({
-                                "leg_id": f"bb_acc_{len(legs)}",
-                                "mode": "auto",
-                                "line_name": f"Feeder Auto to {o_hub.name}",
-                                "from_stop": origin_loc.name,
-                                "to_stop": o_hub.name,
-                                "from_coordinates": _coord_dict(origin_loc.coordinates),
-                                "to_coordinates": _coord_dict(o_hub.coordinates),
-                                "duration_minutes": a_min,
-                                "fare_inr": fd["amount_inr"],
-                                "fare_details": fd,
-                                "walking_meters": 0,
-                                "distance_meters": int(round(dm_o * 1.25)),
-                                "instructions": f"Take shared auto ({round(dm_o * 1.25 / 1000, 1)} km, ~{a_min} min) to {o_hub.name}.",
-                                "intermediate_stops": [],
-                                "schedule_frequency_min": 4,
-                                "crowd_status": "Moderate",
-                                "status_label": "ESTIMATED",
-                                "geometry": [[origin_loc.coordinates.lat, origin_loc.coordinates.lng], [o_hub.coordinates.lat, o_hub.coordinates.lng]],
-                            })
+                        legs.append(_make_walk_leg(0, origin_loc.name, o_hub.name, origin_loc.coordinates, o_hub.coordinates, dm_o, max(1, round(dm_o / 75)), f"Walk {dm_o}m to {o_hub.name}."))
                     legs.extend(core_legs)
                     if dm_d > 15:
-                        if dm_d <= 1150:
-                            legs.append(_make_walk_leg(len(legs), d_hub.name, dest_loc.name, d_hub.coordinates, dest_loc.coordinates, dm_d, max(1, round(dm_d / 75)), f"Walk {dm_d}m from {d_hub.name} to {dest_loc.name}."))
-                        else:
-                            a_min = max(6, round((dm_d * 1.25 / 1000.0) / 18.0 * 60.0 + 3))
-                            fd = build_leg_fare_details("auto", dm_d / 1000.0)
-                            legs.append({
-                                "leg_id": f"bb_eg_{len(legs)}",
-                                "mode": "auto",
-                                "line_name": f"Last-Mile Auto from {d_hub.name}",
-                                "from_stop": d_hub.name,
-                                "to_stop": dest_loc.name,
-                                "from_coordinates": _coord_dict(d_hub.coordinates),
-                                "to_coordinates": _coord_dict(dest_loc.coordinates),
-                                "duration_minutes": a_min,
-                                "fare_inr": fd["amount_inr"],
-                                "fare_details": fd,
-                                "walking_meters": 0,
-                                "distance_meters": int(round(dm_d * 1.25)),
-                                "instructions": f"Take shared auto ({round(dm_d * 1.25 / 1000, 1)} km, ~{a_min} min) to {dest_loc.name}.",
-                                "intermediate_stops": [],
-                                "schedule_frequency_min": 4,
-                                "crowd_status": "Moderate",
-                                "status_label": "ESTIMATED",
-                                "geometry": [[d_hub.coordinates.lat, d_hub.coordinates.lng], [dest_loc.coordinates.lat, dest_loc.coordinates.lng]],
-                            })
+                        legs.append(_make_walk_leg(len(legs), d_hub.name, dest_loc.name, d_hub.coordinates, dest_loc.coordinates, dm_d, max(1, round(dm_d / 75)), f"Walk {dm_d}m from {d_hub.name} to {dest_loc.name}."))
 
                     sig = "|".join(lg["line_name"] for lg in legs if lg["mode"] != "walking")
                     total_leg_dist_m = sum(int(lg.get("distance_meters") or 0) for lg in legs)
@@ -1413,83 +1335,11 @@ class MultimodalGraphEngine:
             summary=f"Door-to-door taxi ({round(taxi_km, 1)} km)",
         ))
 
-        # 2. Honest Fallback Unnumbered Bus ONLY if no verified numbered Bus route matched
-        if not has_verified_bus:
-            bus_km = road_m / 1000.0
-            bus_dur = max(12, round((bus_km / 16.0) * 60.0 + 7))
-            b_fare = build_leg_fare_details("bus", bus_km, fare_rule="wb_ordinary_bus")
-            results.append(self._finalize_candidate(
-                route_id=f"fallback_bus_{origin_loc.id}_{dest_loc.id}",
-                title="Local Bus / Arterial Corridor (Route Number Unverified)",
-                corridor_type="Unmapped Surface Bus Corridor",
-                legs=[{
-                    "leg_id": "bus_fallback_0",
-                    "mode": "bus",
-                    "line_name": "Local Surface Bus / Shuttle (Ask locally for route board)",
-                    "from_stop": origin_loc.name,
-                    "to_stop": dest_loc.name,
-                    "from_coordinates": _coord_dict(origin_loc.coordinates),
-                    "to_coordinates": _coord_dict(dest_loc.coordinates),
-                    "duration_minutes": bus_dur,
-                    "fare_inr": b_fare["amount_inr"],
-                    "fare_details": b_fare,
-                    "walking_meters": 0,
-                    "distance_meters": road_m,
-                    "instructions": (
-                        f"No direct single route number was verified in our OSM bus database between {origin_loc.name} and {dest_loc.name}; "
-                        f"take a local arterial bus or shared auto corridor along ~{round(bus_km, 1)} km."
-                    ),
-                    "intermediate_stops": [],
-                    "schedule_frequency_min": 14,
-                    "crowd_status": "High",
-                    "status_label": "ESTIMATED",
-                    "geometry": [[origin_loc.coordinates.lat, origin_loc.coordinates.lng], [dest_loc.coordinates.lat, dest_loc.coordinates.lng]],
-                    "service_category": "Estimated Arterial Corridor",
-                }],
-                unverified=True,
-                summary="Estimated arterial corridor (exact route number not verified)",
-            ))
+        # No unverified fallback buses or proximity-guessed shared-auto corridors are synthesized here.
+        # Shared-auto candidates come strictly from match_verified_auto_corridors (VERIFIED + ACTIVE stands).
 
-        # 3. Direct Shared Auto / E-Rickshaw (Toto) for practical 0.65 km – 5.8 km same-bank trips
+        # 2. Direct Walking (strictly capped at 7 km; routes across Hooghly river must cross Howrah Bridge)
         crosses_hooghly = (origin_loc.coordinates.lng < 88.344) != (dest_loc.coordinates.lng < 88.344)
-        if not crosses_hooghly and 650 <= direct_m <= 5800:
-            auto_road_m = max(700, int(round(direct_m * 1.24)))
-            auto_km = auto_road_m / 1000.0
-            auto_dur = max(6, round((auto_km / 18.0) * 60.0 + 3))
-            a_fare = build_leg_fare_details("auto", auto_km)
-            results.append(self._finalize_candidate(
-                route_id=f"direct_auto_{origin_loc.id}_{dest_loc.id}",
-                title="Shared Auto / E-Rickshaw (Direct Corridor)",
-                corridor_type="Direct Point-to-Point Auto Stand Link",
-                legs=[{
-                    "leg_id": "auto_direct_0",
-                    "mode": "auto",
-                    "line_name": "Shared Auto / E-Rickshaw (Toto) Corridor",
-                    "from_stop": origin_loc.name,
-                    "to_stop": dest_loc.name,
-                    "from_coordinates": _coord_dict(origin_loc.coordinates),
-                    "to_coordinates": _coord_dict(dest_loc.coordinates),
-                    "duration_minutes": auto_dur,
-                    "fare_inr": a_fare["amount_inr"],
-                    "fare_details": a_fare,
-                    "walking_meters": 0,
-                    "distance_meters": auto_road_m,
-                    "instructions": (
-                        f"Take a direct shared auto or e-rickshaw (~{round(auto_km, 1)} km, ~{auto_dur} min) toward {dest_loc.name}. "
-                        f"Confirm stand board with the driver before boarding."
-                    ),
-                    "intermediate_stops": [],
-                    "schedule_frequency_min": 4,
-                    "crowd_status": "Moderate",
-                    "status_label": "ESTIMATED",
-                    "geometry": [[origin_loc.coordinates.lat, origin_loc.coordinates.lng], [dest_loc.coordinates.lat, dest_loc.coordinates.lng]],
-                    "service_category": "Shared Auto / E-Rickshaw",
-                }],
-                unverified=False,
-                summary=f"Direct shared auto / Toto ({round(auto_km, 1)} km)",
-            ))
-
-        # 4. Direct Walking (strictly capped at 7 km; routes across Hooghly river must cross Howrah Bridge)
         walk_base_m = direct_m
         if crosses_hooghly:
             bridge = Coordinates(lat=22.5851, lng=88.3468)
@@ -1573,6 +1423,119 @@ class MultimodalGraphEngine:
             "_unverified": unverified,
         }
 
+    def match_verified_auto_corridors(
+        self,
+        origin_loc: Location,
+        dest_loc: Location,
+        auto_dataset: Optional[Dict[str, Any]] = None,
+        max_stand_walk_m: float = 400.0,
+    ) -> List[Dict[str, Any]]:
+        """Matches shared-auto corridors ONLY when VERIFIED, ACTIVE, and boardable/alightable within 400m stands in stop order."""
+        ds = auto_dataset if auto_dataset is not None else AUTO_DATASET
+        stands = ds.get("stands", AUTO_STANDS)
+        corridors = ds.get("corridors", AUTO_CORRIDORS)
+        results: List[Dict[str, Any]] = []
+
+        for corr in corridors:
+            if not is_route_verified_and_active(corr):
+                continue
+            stop_ids = corr.get("ordered_stop_ids") or corr.get("stop_ids") or []
+            if len(stop_ids) < 2:
+                continue
+
+            o_hits: List[Tuple[int, int]] = []
+            d_hits: List[Tuple[int, int]] = []
+            for idx, sid in enumerate(stop_ids):
+                st = stands.get(sid)
+                if not st:
+                    continue
+                dm_o = int(round(haversine_coords(origin_loc.coordinates.lat, origin_loc.coordinates.lng, st["lat"], st["lng"])))
+                dm_d = int(round(haversine_coords(dest_loc.coordinates.lat, dest_loc.coordinates.lng, st["lat"], st["lng"])))
+                if dm_o <= max_stand_walk_m:
+                    o_hits.append((idx, dm_o))
+                if dm_d <= max_stand_walk_m:
+                    d_hits.append((idx, dm_d))
+
+            if not o_hits or not d_hits:
+                continue
+
+            best_pair: Optional[Tuple[int, int, int, int]] = None
+            best_cost = 10**9
+            for i, wo in o_hits:
+                for j, wd in d_hits:
+                    if j <= i:
+                        continue
+                    cost = wo + wd + (j - i) * 50
+                    if cost < best_cost:
+                        best_cost = cost
+                        best_pair = (i, j, wo, wd)
+
+            if not best_pair:
+                continue
+
+            i, j, wo, wd = best_pair
+            seg_ids = stop_ids[i : j + 1]
+            if any(sid not in stands for sid in seg_ids):
+                continue
+            s_orig, s_dest = stands[seg_ids[0]], stands[seg_ids[-1]]
+            seg_dist_m = 0
+            for k in range(len(seg_ids) - 1):
+                sa, sb = stands[seg_ids[k]], stands[seg_ids[k + 1]]
+                seg_dist_m += int(round(haversine_coords(sa["lat"], sa["lng"], sb["lat"], sb["lng"]) * 1.18))
+            seg_dist_m = max(400, seg_dist_m)
+            dur_min = max(5, round((seg_dist_m / 1000.0) / 18.0 * 60.0 + 3))
+            a_fare = build_leg_fare_details("auto", seg_dist_m / 1000.0)
+            if corr.get("fare_inr"):
+                a_fare["amount_inr"] = float(corr["fare_inr"])
+
+            legs: List[Dict[str, Any]] = []
+            if wo > 30:
+                legs.append(_make_walk_leg(
+                    0, origin_loc.name, s_orig["name"], origin_loc.coordinates,
+                    Coordinates(lat=s_orig["lat"], lng=s_orig["lng"]), wo, max(1, round(wo / 75)),
+                    f"Walk {wo}m to {s_orig['name']}.",
+                ))
+            legs.append({
+                "leg_id": f"auto_verified_{corr['route_id']}",
+                "mode": "auto",
+                "line_name": corr.get("route_name", corr["route_id"]),
+                "route_number": corr.get("route_number") or corr["route_id"],
+                "direction": corr.get("direction", f"{s_orig['name']} -> {s_dest['name']}"),
+                "stop_count": len(seg_ids) - 1,
+                "operator": corr.get("operator", "Verified Shared Auto Stand"),
+                "service_category": "Verified Shared Auto Stand",
+                "from_stop": s_orig["name"],
+                "to_stop": s_dest["name"],
+                "from_coordinates": {"lat": s_orig["lat"], "lng": s_orig["lng"]},
+                "to_coordinates": {"lat": s_dest["lat"], "lng": s_dest["lng"]},
+                "duration_minutes": dur_min,
+                "fare_inr": a_fare["amount_inr"],
+                "fare_details": a_fare,
+                "walking_meters": 0,
+                "distance_meters": seg_dist_m,
+                "instructions": f"Board verified shared auto ({corr.get('route_name', corr['route_id'])}) at {s_orig['name']} and alight at {s_dest['name']}.",
+                "intermediate_stops": [stands[sid]["name"] for sid in seg_ids[1:-1]],
+                "schedule_frequency_min": 5,
+                "crowd_status": "Moderate",
+                "status_label": "ESTIMATED",
+                "geometry": [[stands[sid]["lat"], stands[sid]["lng"]] for sid in seg_ids],
+            })
+            if wd > 30:
+                legs.append(_make_walk_leg(
+                    len(legs), s_dest["name"], dest_loc.name,
+                    Coordinates(lat=s_dest["lat"], lng=s_dest["lng"]), dest_loc.coordinates,
+                    wd, max(1, round(wd / 75)), f"Walk {wd}m from {s_dest['name']} to {dest_loc.name}.",
+                ))
+            results.append(self._finalize_candidate(
+                route_id=f"auto_{corr['route_id']}_{s_orig['id']}_{s_dest['id']}",
+                title=f"Shared Auto ({corr.get('route_name', corr['route_id'])})",
+                corridor_type="Verified Shared Auto Corridor",
+                legs=legs,
+                unverified=False,
+                summary=f"{s_orig['name']} → {s_dest['name']} verified stand corridor",
+            ))
+        return results
+
     def find_journeys(self, orig_id: str, dest_id: str) -> List[Dict[str, Any]]:
         if orig_id not in self.locations or dest_id not in self.locations:
             return []
@@ -1586,10 +1549,11 @@ class MultimodalGraphEngine:
     ) -> List[Dict[str, Any]]:
         metro_cands = self._build_metro_candidates(origin_loc, dest_loc)
         bus_cands = self._build_verified_bus_candidates(origin_loc, dest_loc)
+        auto_cands = self.match_verified_auto_corridors(origin_loc, dest_loc)
         backbone_cands = self._build_special_backbone_candidates(origin_loc, dest_loc)
         surface_cands = self._build_direct_surface_fallbacks(origin_loc, dest_loc, has_verified_bus=len(bus_cands) > 0)
 
-        combined = metro_cands + bus_cands + backbone_cands + surface_cands
+        combined = metro_cands + bus_cands + auto_cands + backbone_cands + surface_cands
         deduped: List[Dict[str, Any]] = []
         seen_signatures: Set[str] = set()
         for cand in combined:
@@ -1622,22 +1586,19 @@ class MultimodalGraphEngine:
             ("walking", "Walking"),
         ]
         direct_m = haversine_meters(origin_loc.coordinates, dest_loc.coordinates)
-        near_m_orig = self.find_nearest_metro_stations(origin_loc.coordinates, max_m=2200, limit=1)
-        near_m_dest = self.find_nearest_metro_stations(dest_loc.coordinates, max_m=2200, limit=1)
+        near_m_orig = self.find_nearest_metro_stations(origin_loc.coordinates, max_m=1150, limit=1)
+        near_m_dest = self.find_nearest_metro_stations(dest_loc.coordinates, max_m=1150, limit=1)
         near_tram_orig = any(haversine_meters(origin_loc.coordinates, self.locations[s].coordinates) <= 950 for s in ["esplanade_hub", "college_street", "blue_shyambazar"] if s in self.locations)
         near_tram_dest = any(haversine_meters(dest_loc.coordinates, self.locations[s].coordinates) <= 950 for s in ["esplanade_hub", "college_street", "blue_shyambazar"] if s in self.locations)
-        near_ferry_orig = any(haversine_meters(origin_loc.coordinates, self.locations[s].coordinates) <= 1500 for s in ["howrah_ghat", "fairlie_ghat", "babu_ghat"] if s in self.locations)
-        near_ferry_dest = any(haversine_meters(dest_loc.coordinates, self.locations[s].coordinates) <= 1500 for s in ["howrah_ghat", "fairlie_ghat", "babu_ghat"] if s in self.locations)
+        near_ferry_orig = any(haversine_meters(origin_loc.coordinates, self.locations[s].coordinates) <= 1150 for s in ["howrah_ghat", "fairlie_ghat", "babu_ghat"] if s in self.locations)
+        near_ferry_dest = any(haversine_meters(dest_loc.coordinates, self.locations[s].coordinates) <= 1150 for s in ["howrah_ghat", "fairlie_ghat", "babu_ghat"] if s in self.locations)
 
         results: List[ModeFeasibilityItem] = []
         for m_key, m_label in modes_order:
             matching = [
                 c for c in candidates
-                if m_key in c["primary_modes"] and (m_key != "bus" or not c.get("_unverified", False))
+                if m_key in c["primary_modes"] and not c.get("_unverified", False)
             ]
-            # For bus/auto/taxi/walking allow matching directly if no verified sub-match found
-            if not matching and m_key == "bus":
-                matching = [c for c in candidates if m_key in c["primary_modes"]]
 
             if matching:
                 best = min(matching, key=lambda x: x["total_duration_minutes"])
@@ -1711,6 +1672,18 @@ class MultimodalGraphEngine:
                     reason=f"No direct Eastern Suburban EMU corridor links {origin_loc.name} and {dest_loc.name}.",
                     fare_display="Unavailable", fare_type="unavailable", pricing_source="Eastern Railway EMU Tariff",
                 ))
+            elif m_key == "bus":
+                results.append(ModeFeasibilityItem(
+                    mode=m_key, label=m_label, status="No supported route found", feasible=False,
+                    reason="No verified direct bus route found.",
+                    fare_display="Unavailable", fare_type="unavailable", pricing_source="WB Transport Dept. / Verified OSM Bus Network",
+                ))
+            elif m_key == "auto":
+                results.append(ModeFeasibilityItem(
+                    mode=m_key, label=m_label, status="No supported route found", feasible=False,
+                    reason="Shared-auto service not verified for this journey.",
+                    fare_display="Unavailable", fare_type="unavailable", pricing_source="WB Transport Dept. RTA Framework",
+                ))
             elif m_key == "walking":
                 results.append(ModeFeasibilityItem(
                     mode=m_key, label=m_label, status="Can't go using this route", feasible=False,
@@ -1720,7 +1693,7 @@ class MultimodalGraphEngine:
             else:
                 results.append(ModeFeasibilityItem(
                     mode=m_key, label=m_label, status="No supported route found", feasible=False,
-                    reason=f"No direct {m_label.lower()} option generated for this corridor.",
+                    reason="Route information currently unavailable.",
                     fare_display="Unavailable", fare_type="unavailable", pricing_source="Local Transit Estimate",
                 ))
 

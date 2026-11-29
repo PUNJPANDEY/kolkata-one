@@ -2,6 +2,23 @@
 
 All notable changes to **Kolkata One** by **Team AKYA** are documented in this file.
 
+## [1.1.1] - 2026-11-29
+
+### Changed
+- **Transit Route Integrity Audit & Dataset Provenance:**
+  - Added full verification metadata (`route_id`, `mode`, `route_name`, `operator`, `origin_stop_id`, `destination_stop_id`, `ordered_stop_ids`, `direction`, `source_name`, `source_url`, `last_verified`, `verification_status`, `service_status`, `confidence`) across `kolkataBuses.json`, `transitNetwork.json`, and `kolkataAutos.json`.
+  - Audited all `405` OpenStreetMap bus directions: retained `388` intact routes as `VERIFIED`, collapsed `12` duplicate adjacent same-name stops, and quarantined `17` express relations with `>8 km` missing highway stops as `PARTIALLY_VERIFIED` (excluded from normal routing).
+  - Retired inaccurate hard-coded `transitNetwork.json` shortcuts (`bus_s12_express`, `bus_215a_corridor`, `feeder_auto_ultadanga_sector_v`, `feeder_auto_newtown_sector_v`) from the active backbone graph.
+  - Replaced `"12 min via Shared Auto"` dashboard promo card with the verified OSM bus corridor (`Bidhannagar Road ↔ College More, Sector V` via Bus `S-30A` / `215A/1`), and updated UI copy in `StatusBulletin`, `AboutPage`, and `JourneyPlannerPage`.
+
+### Fixed
+- **Zero Fabricated Bus or Shared-Auto Routes:**
+  - Removed synthetic `"Local Bus / Arterial Corridor (Route Number Unverified)"` (`fallback_bus_*`), proximity-guessed `"Shared Auto / E-Rickshaw (Direct Corridor)"` (`direct_auto_*`), and fabricated >1.15 km `"Feeder Auto"` Metro/hub legs from both `backend/services/graph_engine.py` and `frontend/src/services/routingService.ts`.
+  - Added `matchVerifiedAutoCorridors` / `match_verified_auto_corridors` stand-to-stand shared-auto matching gated strictly on `verification_status === 'VERIFIED'`, `service_status === 'ACTIVE'`, 400m stand proximity, and stop order.
+  - Updated mode feasibility and unavailable UI copy to display explicit honest messages (`"No verified direct bus route found."` and `"Shared-auto service not verified for this journey."`) whenever no verified route exists.
+
+---
+
 ## [1.1.0] - 2026-11-28
 
 ### Added

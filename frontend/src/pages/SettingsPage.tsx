@@ -399,7 +399,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               Update feed: public GitHub Releases (`PUNJPANDEY/kolkata-one`). iPhone Home Screen PWAs update automatically via Service Worker reload.
             </p>
             <p className="text-[10px]" style={{ color: 'var(--k1-text-muted)' }}>
-              Note: Users still on v1.0.0 APK must install v1.1.0 once manually because v1.0.0 shipped before automatic in-app update checking was added.
+              Note: Users still on v1.0.0 APK must install v1.1.1 once manually because v1.0.0 shipped before automatic in-app update checking was added.
             </p>
           </div>
 

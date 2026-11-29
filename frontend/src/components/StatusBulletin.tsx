@@ -28,7 +28,7 @@ export const StatusBulletin: React.FC = () => {
 
         <span className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--k1-text-secondary)' }}>
           <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--k1-blue)' }} />
-          <strong>Bus:</strong> 405 verified route directions mapped (WB stage fares estimated)
+          <strong>Bus:</strong> 388 verified OSM route directions mapped (WB stage fares estimated)
         </span>
 
         <span className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--k1-text-secondary)' }}>

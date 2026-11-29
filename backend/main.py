@@ -271,7 +271,7 @@ def plan_journey(req: PlanJourneyRequest):
     if not raw_routes:
         raise HTTPException(
             status_code=404,
-            detail="No supported route found for the selected transport mode(s) between these Kolkata locations."
+            detail="Route information currently unavailable. No verified route found for the selected transport mode(s) between these Kolkata locations."
         )
 
     # 3. Score, rank, and explain with JIS Engine

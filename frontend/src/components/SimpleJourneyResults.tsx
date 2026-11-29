@@ -89,15 +89,18 @@ function simplifyUnavailableReason(item: ModeFeasibilityItem): string {
     return 'This route is currently unavailable. Local trains only serve mapped railway stations such as Sealdah, Bidhannagar, and Dum Dum.';
   }
   if (m === 'metro') {
-    return 'This route is currently unavailable. No metro station is within walking or quick auto reach of both places.';
+    return 'This route is currently unavailable. No metro station is within walking reach of both places.';
   }
   if (m === 'bus') {
-    return 'This route is currently unavailable. No confirmed public bus route connects these two places directly.';
+    return 'No verified direct bus route found.';
+  }
+  if (m === 'auto') {
+    return 'Shared-auto service not verified for this journey.';
   }
   if (m === 'walking') {
     return 'This route is currently unavailable. The distance is too long to walk safely.';
   }
-  return 'This route is currently unavailable. Service does not cover this journey.';
+  return 'Route information currently unavailable.';
 }
 
 /**

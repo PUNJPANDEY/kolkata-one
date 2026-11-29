@@ -1,0 +1,76 @@
+{
+  "meta": {
+    "source": "Kolkata One v1.1.1 Shared-Auto Audit (WB Transport Dept. RTA Framework)",
+    "last_verified": "2026-11-29",
+    "policy": "Only corridors with verification_status == 'VERIFIED' and service_status == 'ACTIVE' using verified stand-to-stand stop coordinates may be recommended. No proximity-based auto routes are fabricated.",
+    "total_corridors_audited": 2,
+    "total_verified_corridors": 0
+  },
+  "stands": {
+    "bidhannagar_station_stand": {
+      "id": "bidhannagar_station_stand",
+      "name": "Bidhannagar Road (Ultadanga) Auto Stand",
+      "lat": 22.5931,
+      "lng": 88.3931
+    },
+    "karunamoyee_stand": {
+      "id": "karunamoyee_stand",
+      "name": "Karunamoyee Auto Stand",
+      "lat": 22.5844,
+      "lng": 88.4225
+    },
+    "college_more_stand": {
+      "id": "college_more_stand",
+      "name": "College More (Sector V) Auto Stand",
+      "lat": 22.5729,
+      "lng": 88.4368
+    }
+  },
+  "corridors": [
+    {
+      "route_id": "auto_ultadanga_karunamoyee_sector_v",
+      "mode": "auto",
+      "route_name": "Ultadanga – Karunamoyee – Sector V Shared Auto (Segmented Stands)",
+      "operator": "Bidhannagar / Ultadanga Auto Union Stands",
+      "origin_stop_id": "bidhannagar_station_stand",
+      "destination_stop_id": "college_more_stand",
+      "ordered_stop_ids": [
+        "bidhannagar_station_stand",
+        "karunamoyee_stand",
+        "college_more_stand"
+      ],
+      "direction": "Bidhannagar Road (Ultadanga) -> College More Sector V",
+      "source_name": "West Bengal Transport Dept. RTA Framework & Stand Audit",
+      "source_url": "https://transport.wb.gov.in/",
+      "last_verified": "2026-11-29",
+      "verification_status": "PARTIALLY_VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "MEDIUM",
+      "fare_inr": 20,
+      "avg_duration_min": 18,
+      "audit_note": "Operates as segmented stands (Ultadanga–Karunamoyee and Karunamoyee–Sector V) rather than an authoritatively published single end-to-end timetable/fare dataset; excluded from active recommendations."
+    },
+    {
+      "route_id": "auto_newtown_sector_v",
+      "mode": "auto",
+      "route_name": "New Town – Sector V Shared Auto / E-Shuttle",
+      "operator": "New Town Shared Auto / E-Shuttle",
+      "origin_stop_id": "new_town_biswa_bangla",
+      "destination_stop_id": "college_more_stand",
+      "ordered_stop_ids": [
+        "new_town_biswa_bangla",
+        "college_more_stand"
+      ],
+      "direction": "Biswa Bangla Gate -> College More Sector V",
+      "source_name": "Kolkata One v1.1.1 Route Integrity Audit",
+      "source_url": "https://transport.wb.gov.in/",
+      "last_verified": "2026-11-29",
+      "verification_status": "UNVERIFIED",
+      "service_status": "UNVERIFIED",
+      "confidence": "LOW",
+      "fare_inr": 20,
+      "avg_duration_min": 16,
+      "audit_note": "Lacks verified official RTA stand coordinates and stop sequence; excluded from active recommendations."
+    }
+  ]
+}

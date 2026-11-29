@@ -318,7 +318,8 @@ class TestKolkataOneBackend(unittest.TestCase):
 
     def test_canal_west_to_phoolbagan_avoids_bidhannagar_detour(self):
         # Canal West Road (Rajabazar/Narkeldanga side ~22.5731, 88.3770) -> Phoolbagan Metro (~22.5726, 88.3910)
-        # Must NOT route north to Bidhannagar Road and should surface practical Shared Auto / Direct surface options.
+        # Must NOT route north to Bidhannagar Road, must NOT invent unverified auto routes,
+        # and should surface verified direct surface options (verified buses / walk / metered taxi).
         res = plan_journey(
             PlanJourneyRequest(
                 origin=DynamicPointInput(
@@ -344,13 +345,172 @@ class TestKolkataOneBackend(unittest.TestCase):
                 route_stops_text,
                 f"Impractical Bidhannagar detour found in {opt.title}: {route_stops_text}",
             )
-        self.assertTrue(
-            any("auto" in opt.primary_modes for opt in res.options),
-            "Should offer a practical Shared Auto / E-Rickshaw direct option for ~1.5 km east-west hop",
+            self.assertNotIn("auto", opt.primary_modes)
+            self.assertNotIn("fallback_bus", opt.route_id)
+            self.assertNotIn("direct_auto", opt.route_id)
+        auto_feas = next(m for m in res.mode_feasibility if m.mode == "auto")
+        self.assertFalse(auto_feas.feasible)
+        self.assertEqual(auto_feas.reason, "Shared-auto service not verified for this journey.")
+
+    def test_provenance_and_partial_route_exclusion(self):
+        from main import graph_engine
+        from data.transit_datasets import AUTO_CORRIDORS, BUS_ROUTES, STOP_TO_BUS_ROUTES, is_route_verified_and_active
+        from data.network import TRANSIT_LINES
+
+        required_fields = {
+            "route_id", "mode", "route_name", "operator",
+            "origin_stop_id", "destination_stop_id", "ordered_stop_ids",
+            "direction", "source_name", "source_url", "last_verified",
+            "verification_status", "service_status", "confidence",
+        }
+        verified_bus_indices = {i for i, rt in enumerate(BUS_ROUTES) if is_route_verified_and_active(rt)}
+        partial_bus_indices = {i for i, rt in enumerate(BUS_ROUTES) if rt["verification_status"] == "PARTIALLY_VERIFIED"}
+        self.assertEqual(len(verified_bus_indices), 388)
+        self.assertEqual(len(partial_bus_indices), 17)
+        for rt in BUS_ROUTES:
+            self.assertTrue(required_fields.issubset(rt.keys()), f"Missing provenance on {rt['id']}")
+        for idx_list in STOP_TO_BUS_ROUTES.values():
+            for ridx, _ in idx_list:
+                self.assertIn(ridx, verified_bus_indices)
+                self.assertNotIn(ridx, partial_bus_indices)
+
+        # Audited inaccurate/unverified transitNetwork lines are excluded from backbone graph edges
+        self.assertEqual(TRANSIT_LINES["bus_s12_express"]["service_status"], "DISCONTINUED")
+        self.assertEqual(TRANSIT_LINES["bus_215a_corridor"]["service_status"], "DISCONTINUED")
+        self.assertEqual(TRANSIT_LINES["feeder_auto_ultadanga_sector_v"]["verification_status"], "PARTIALLY_VERIFIED")
+        self.assertEqual(TRANSIT_LINES["feeder_auto_newtown_sector_v"]["verification_status"], "UNVERIFIED")
+        for edges in graph_engine.adj.values():
+            for e in edges:
+                self.assertNotIn(e["mode"], ("bus", "auto"))
+        self.assertGreaterEqual(len(AUTO_CORRIDORS), 2)
+
+    def test_unmapped_corridor_returns_exact_honest_unavailable_messages(self):
+        # Two points inside Kolkata South-West / New Town edge where no bus stop is within 900m and no Metro within 1150m
+        res = plan_journey(
+            PlanJourneyRequest(
+                origin=DynamicPointInput(
+                    name="Bantala Leather Complex Pocket",
+                    coordinates=Coordinates(lat=22.4975, lng=88.5150),
+                ),
+                destination=DynamicPointInput(
+                    name="Rajarhat Agricultural Field",
+                    coordinates=Coordinates(lat=22.5220, lng=88.5320),
+                ),
+            )
         )
-        top = res.options[0]
-        self.assertLessEqual(top.total_duration_minutes, 25)
-        self.assertEqual(top.total_transfers, 0)
+        for opt in res.options:
+            self.assertFalse(opt.route_id.startswith("fallback_bus_"))
+            self.assertFalse(opt.route_id.startswith("direct_auto_"))
+            self.assertNotIn("bus", opt.primary_modes)
+            self.assertNotIn("auto", opt.primary_modes)
+        by_mode = {m.mode: m for m in res.mode_feasibility}
+        self.assertFalse(by_mode["bus"].feasible)
+        self.assertEqual(by_mode["bus"].reason, "No verified direct bus route found.")
+        self.assertFalse(by_mode["auto"].feasible)
+        self.assertEqual(by_mode["auto"].reason, "Shared-auto service not verified for this journey.")
+
+        from fastapi import HTTPException
+        with self.assertRaises(HTTPException) as ctx_bus:
+            plan_journey(
+                PlanJourneyRequest(
+                    origin=DynamicPointInput(name="Bantala", coordinates=Coordinates(lat=22.4975, lng=88.5150)),
+                    destination=DynamicPointInput(name="Rajarhat Edge", coordinates=Coordinates(lat=22.5220, lng=88.5320)),
+                    allowed_modes=["bus"],
+                )
+            )
+        self.assertIn("Route information currently unavailable.", str(ctx_bus.exception.detail))
+
+        with self.assertRaises(HTTPException) as ctx_auto:
+            plan_journey(
+                PlanJourneyRequest(
+                    origin=DynamicPointInput(name="Esplanade", coordinates=Coordinates(lat=22.5654, lng=88.3522)),
+                    destination=DynamicPointInput(name="Park Street", coordinates=Coordinates(lat=22.5535, lng=88.3507)),
+                    allowed_modes=["auto"],
+                )
+            )
+        self.assertIn("Route information currently unavailable.", str(ctx_auto.exception.detail))
+
+    def test_no_fake_feeder_auto_on_distant_metro_and_blue_orange_link(self):
+        # Every generated candidate across major hubs must contain zero auto legs in v1.1.1 production
+        res = plan_journey(
+            PlanJourneyRequest(
+                origin=DynamicPointInput(id="blue_dakshineswar", name="Dakshineswar Metro", coordinates=Coordinates(lat=22.6522, lng=88.3578)),
+                destination=DynamicPointInput(id="orange_ruby", name="Hemanta Mukhopadhyay (Ruby)", coordinates=Coordinates(lat=22.5137, lng=88.4017)),
+            )
+        )
+        for opt in res.options:
+            for lg in opt.legs:
+                self.assertNotEqual(lg.mode, "auto", f"Unexpected auto leg {lg.line_name} in {opt.title}")
+                self.assertNotIn("Feeder Auto", lg.line_name)
+
+    def test_verified_auto_corridor_matcher_strict_validation(self):
+        from main import graph_engine
+        sample_ds = {
+            "stands": {
+                "stand_a": {"id": "stand_a", "name": "Stand A", "lat": 22.5931, "lng": 88.3931},
+                "stand_b": {"id": "stand_b", "name": "Stand B", "lat": 22.5844, "lng": 88.4225},
+                "stand_c": {"id": "stand_c", "name": "Stand C", "lat": 22.5729, "lng": 88.4368},
+            },
+            "corridors": [
+                {
+                    "route_id": "test_verified_auto",
+                    "mode": "auto",
+                    "route_name": "Verified Stand A -> C",
+                    "operator": "Verified Union",
+                    "ordered_stop_ids": ["stand_a", "stand_b", "stand_c"],
+                    "direction": "A -> C",
+                    "verification_status": "VERIFIED",
+                    "service_status": "ACTIVE",
+                },
+                {
+                    "route_id": "test_partial_auto",
+                    "mode": "auto",
+                    "route_name": "Partial Stand A -> C",
+                    "operator": "Union",
+                    "ordered_stop_ids": ["stand_a", "stand_c"],
+                    "verification_status": "PARTIALLY_VERIFIED",
+                    "service_status": "ACTIVE",
+                },
+                {
+                    "route_id": "test_unverified_auto",
+                    "mode": "auto",
+                    "route_name": "Unverified Stand A -> C",
+                    "operator": "Union",
+                    "ordered_stop_ids": ["stand_a", "stand_c"],
+                    "verification_status": "UNVERIFIED",
+                    "service_status": "UNVERIFIED",
+                },
+                {
+                    "route_id": "test_discontinued_auto",
+                    "mode": "auto",
+                    "route_name": "Discontinued Stand A -> C",
+                    "operator": "Union",
+                    "ordered_stop_ids": ["stand_a", "stand_c"],
+                    "verification_status": "VERIFIED",
+                    "service_status": "DISCONTINUED",
+                },
+            ],
+        }
+        loc_a = graph_engine.synthesize_dynamic_location("Near A", Coordinates(lat=22.5932, lng=88.3932), loc_id="loc_a")
+        loc_c = graph_engine.synthesize_dynamic_location("Near C", Coordinates(lat=22.5730, lng=88.4367), loc_id="loc_c")
+        loc_far = graph_engine.synthesize_dynamic_location("Far Off", Coordinates(lat=22.6150, lng=88.3932), loc_id="loc_far")
+
+        # 1. Valid VERIFIED + ACTIVE forward match within 400m
+        hits = graph_engine.match_verified_auto_corridors(loc_a, loc_c, auto_dataset=sample_ds)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["route_id"], "auto_test_verified_auto_stand_a_stand_c")
+
+        # 2. Wrong direction (reversed C -> A on one-way A -> C corridor) must be rejected
+        rev_hits = graph_engine.match_verified_auto_corridors(loc_c, loc_a, auto_dataset=sample_ds)
+        self.assertEqual(len(rev_hits), 0)
+
+        # 3. Invalid boarding distance (>400m from stand) rejected
+        far_orig = graph_engine.match_verified_auto_corridors(loc_far, loc_c, auto_dataset=sample_ds)
+        self.assertEqual(len(far_orig), 0)
+
+        # 4. Invalid alighting distance (>400m from stand) rejected
+        far_dest = graph_engine.match_verified_auto_corridors(loc_a, loc_far, auto_dataset=sample_ds)
+        self.assertEqual(len(far_dest), 0)
 
 
 if __name__ == "__main__":

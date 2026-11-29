@@ -34,7 +34,46 @@
         "blue_shahid_khudiram"
       ],
       "avg_segment_min": 2,
-      "fare_scheme": "blue_line"
+      "fare_scheme": "blue_line",
+      "route_id": "blue_line_metro",
+      "route_name": "Blue Line Metro (North-South Corridor)",
+      "origin_stop_id": "blue_dakshineswar",
+      "destination_stop_id": "blue_shahid_khudiram",
+      "ordered_stop_ids": [
+        "blue_dakshineswar",
+        "blue_baranagar",
+        "blue_noapara",
+        "dum_dum_station",
+        "blue_belgachia",
+        "blue_shyambazar",
+        "blue_shobhabazar_sutanuti",
+        "blue_girish_park",
+        "blue_mg_road",
+        "blue_central",
+        "blue_chandni_chowk",
+        "esplanade_hub",
+        "park_street_hub",
+        "blue_maidan",
+        "blue_rabindra_sadan",
+        "blue_netaji_bhavan",
+        "blue_jatin_das_park",
+        "blue_kalighat",
+        "blue_rabindra_sarobar",
+        "blue_mahanayak_uttam_kumar",
+        "blue_netaji",
+        "blue_masterda_surya_sen",
+        "blue_gitanjali",
+        "blue_kavi_nazrul",
+        "blue_shahid_khudiram"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "Kolkata Metro Rail Corporation",
+      "source_name": "Kolkata Metro Rail Corporation (KMRC) Official Route & Fare Chart",
+      "source_url": "https://mtp.indianrailways.gov.in/",
+      "verification_status": "VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "HIGH"
     },
     "green_line_metro": {
       "line_id": "green_line_metro",
@@ -57,7 +96,33 @@
         "sector_v_metro"
       ],
       "avg_segment_min": 2,
-      "fare_scheme": "green_line"
+      "fare_scheme": "green_line",
+      "route_id": "green_line_metro",
+      "route_name": "Green Line Metro (East-West Corridor)",
+      "origin_stop_id": "howrah_maidan",
+      "destination_stop_id": "sector_v_metro",
+      "ordered_stop_ids": [
+        "howrah_maidan",
+        "howrah_station",
+        "mahakaran_metro",
+        "esplanade_hub",
+        "sealdah_station",
+        "phoolbagan_metro",
+        "salt_lake_stadium_metro",
+        "green_bengal_chemical",
+        "green_city_centre",
+        "green_central_park",
+        "karunamoyee_hub",
+        "sector_v_metro"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "Kolkata Metro Rail Corporation",
+      "source_name": "Kolkata Metro Rail Corporation (KMRC) Official Route & Fare Chart",
+      "source_url": "https://mtp.indianrailways.gov.in/",
+      "verification_status": "VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "HIGH"
     },
     "orange_line_metro": {
       "line_id": "orange_line_metro",
@@ -77,7 +142,30 @@
         "orange_beleghata"
       ],
       "avg_segment_min": 2,
-      "fare_scheme": "orange_line"
+      "fare_scheme": "orange_line",
+      "route_id": "orange_line_metro",
+      "route_name": "Orange Line Metro (New Garia–EM Bypass)",
+      "origin_stop_id": "orange_kavi_subhash",
+      "destination_stop_id": "orange_beleghata",
+      "ordered_stop_ids": [
+        "orange_kavi_subhash",
+        "orange_satyajit_ray",
+        "orange_jyotirindra_nandi",
+        "orange_kavi_sukanta",
+        "orange_hemanta_mukhopadhyay",
+        "orange_vip_bazar",
+        "orange_ritwik_ghatak",
+        "orange_barun_sengupta",
+        "orange_beleghata"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "Kolkata Metro Rail Corporation",
+      "source_name": "Kolkata Metro Rail Corporation (KMRC) Official Route & Fare Chart",
+      "source_url": "https://mtp.indianrailways.gov.in/",
+      "verification_status": "VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "HIGH"
     },
     "purple_line_metro": {
       "line_id": "purple_line_metro",
@@ -95,7 +183,28 @@
         "purple_majerhat"
       ],
       "avg_segment_min": 2,
-      "fare_scheme": "purple_line"
+      "fare_scheme": "purple_line",
+      "route_id": "purple_line_metro",
+      "route_name": "Purple Line Metro (Joka–Majerhat)",
+      "origin_stop_id": "purple_joka",
+      "destination_stop_id": "purple_majerhat",
+      "ordered_stop_ids": [
+        "purple_joka",
+        "purple_thakurpukur",
+        "purple_sakher_bazar",
+        "purple_behala_chowrasta",
+        "purple_behala_bazar",
+        "purple_taratala",
+        "purple_majerhat"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "Kolkata Metro Rail Corporation",
+      "source_name": "Kolkata Metro Rail Corporation (KMRC) Official Route & Fare Chart",
+      "source_url": "https://mtp.indianrailways.gov.in/",
+      "verification_status": "VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "HIGH"
     },
     "yellow_line_metro": {
       "line_id": "yellow_line_metro",
@@ -110,7 +219,25 @@
         "yellow_jai_hind"
       ],
       "avg_segment_min": 2,
-      "fare_scheme": "yellow_line"
+      "fare_scheme": "yellow_line",
+      "route_id": "yellow_line_metro",
+      "route_name": "Yellow Line Metro (Noapara–Airport)",
+      "origin_stop_id": "blue_noapara",
+      "destination_stop_id": "yellow_jai_hind",
+      "ordered_stop_ids": [
+        "blue_noapara",
+        "yellow_dum_dum_cantt",
+        "yellow_jessore_road",
+        "yellow_jai_hind"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "Kolkata Metro Rail Corporation",
+      "source_name": "Kolkata Metro Rail Corporation (KMRC) Official Route & Fare Chart",
+      "source_url": "https://mtp.indianrailways.gov.in/",
+      "verification_status": "VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "HIGH"
     },
     "ferry_hooghly_cross": {
       "line_id": "ferry_hooghly_cross",
@@ -124,7 +251,24 @@
         "babu_ghat"
       ],
       "avg_segment_min": 8,
-      "fare_scheme": "ferry_wbtidc"
+      "fare_scheme": "ferry_wbtidc",
+      "route_id": "ferry_hooghly_cross",
+      "route_name": "WBTIDC Hooghly Launch Ferry",
+      "origin_stop_id": "howrah_ghat",
+      "destination_stop_id": "babu_ghat",
+      "ordered_stop_ids": [
+        "howrah_ghat",
+        "fairlie_ghat",
+        "babu_ghat"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "West Bengal Transport Infrastructure Development Corp.",
+      "source_name": "West Bengal Transport Infrastructure Development Corp. (WBTIDC) Hooghly Ferry",
+      "source_url": "https://transport.wb.gov.in/",
+      "verification_status": "VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "HIGH"
     },
     "bus_s12_express": {
       "line_id": "bus_s12_express",
@@ -141,7 +285,28 @@
         "new_town_biswa_bangla"
       ],
       "avg_segment_min": 11,
-      "fare_scheme": "bus_standard"
+      "fare_scheme": "bus_standard",
+      "route_id": "bus_s12_express",
+      "route_name": "WBTC S-12 / AC-12 Corridor",
+      "origin_stop_id": "howrah_station",
+      "destination_stop_id": "new_town_biswa_bangla",
+      "ordered_stop_ids": [
+        "howrah_station",
+        "esplanade_hub",
+        "sealdah_station",
+        "sector_v_metro",
+        "college_more_sector_v",
+        "new_town_biswa_bangla"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "WBTC (Audited Duplicate)",
+      "source_name": "Kolkata One v1.1.1 Route Integrity Audit (superseded by OSM relations 15395997 & 15413408)",
+      "source_url": "https://www.openstreetmap.org/relation/15395997",
+      "verification_status": "INACTIVE",
+      "service_status": "DISCONTINUED",
+      "confidence": "LOW",
+      "audit_note": "Conflated S-12 (Sealdah/Beleghata) and AC-12 (Park Circus/Science City) and omitted intermediate stops. Replaced by verified OSM S-12 and AC-12 relations in kolkataBuses.json."
     },
     "bus_215a_corridor": {
       "line_id": "bus_215a_corridor",
@@ -159,7 +324,29 @@
         "sector_v_metro"
       ],
       "avg_segment_min": 8,
-      "fare_scheme": "bus_standard"
+      "fare_scheme": "bus_standard",
+      "route_id": "bus_215a_corridor",
+      "route_name": "Route 215A Howrah–Salt Lake",
+      "origin_stop_id": "howrah_station",
+      "destination_stop_id": "sector_v_metro",
+      "ordered_stop_ids": [
+        "howrah_station",
+        "blue_mg_road",
+        "blue_girish_park",
+        "bidhannagar_station",
+        "green_city_centre",
+        "karunamoyee_hub",
+        "sector_v_metro"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "WBTC (Audited Mismatch)",
+      "source_name": "Kolkata One v1.1.1 Route Integrity Audit (superseded by OSM relations 15092749 & 15092789)",
+      "source_url": "https://www.openstreetmap.org/relation/15092749",
+      "verification_status": "INACTIVE",
+      "service_status": "DISCONTINUED",
+      "confidence": "LOW",
+      "audit_note": "Contradicted verified 215A and 215A/1 stop sequences (erroneously mixed MG Road/Girish Park with City Centre). Replaced by verified OSM 215A and 215A/1 relations in kolkataBuses.json."
     },
     "suburban_rail_eastern": {
       "line_id": "suburban_rail_eastern",
@@ -173,7 +360,24 @@
         "dum_dum_station"
       ],
       "avg_segment_min": 7,
-      "fare_scheme": "suburban_rail"
+      "fare_scheme": "suburban_rail",
+      "route_id": "suburban_rail_eastern",
+      "route_name": "Eastern Railway Suburban EMU",
+      "origin_stop_id": "sealdah_station",
+      "destination_stop_id": "dum_dum_station",
+      "ordered_stop_ids": [
+        "sealdah_station",
+        "bidhannagar_station",
+        "dum_dum_station"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "Eastern Railway Suburban Timetable",
+      "source_name": "Eastern Railway Suburban Timetable (Sealdah Main / North)",
+      "source_url": "https://er.indianrailways.gov.in/",
+      "verification_status": "VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "HIGH"
     },
     "heritage_tram_24": {
       "line_id": "heritage_tram_24",
@@ -187,7 +391,24 @@
         "blue_shyambazar"
       ],
       "avg_segment_min": 16,
-      "fare_scheme": "tram_ctc"
+      "fare_scheme": "tram_ctc",
+      "route_id": "heritage_tram_24",
+      "route_name": "Route 5 Heritage Tram (Shyambazar–Esplanade)",
+      "origin_stop_id": "esplanade_hub",
+      "destination_stop_id": "blue_shyambazar",
+      "ordered_stop_ids": [
+        "esplanade_hub",
+        "college_street",
+        "blue_shyambazar"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "WBTC Heritage Tramway Route 5",
+      "source_name": "WBTC Heritage Tramway Route 5 (Esplanade–Shyambazar)",
+      "source_url": "https://wbtc.co.in/",
+      "verification_status": "VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "HIGH"
     },
     "feeder_auto_ultadanga_sector_v": {
       "line_id": "feeder_auto_ultadanga_sector_v",
@@ -202,7 +423,26 @@
         "sector_v_metro"
       ],
       "avg_segment_min": 6,
-      "fare_scheme": "auto_shared"
+      "fare_scheme": "auto_shared",
+      "route_id": "feeder_auto_ultadanga_sector_v",
+      "route_name": "Ultadanga–Sector V Shuttle Auto",
+      "origin_stop_id": "bidhannagar_station",
+      "destination_stop_id": "sector_v_metro",
+      "ordered_stop_ids": [
+        "bidhannagar_station",
+        "karunamoyee_hub",
+        "college_more_sector_v",
+        "sector_v_metro"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "Bidhannagar / Ultadanga Auto Union Stands",
+      "source_name": "West Bengal Transport Dept. RTA Framework & Stand Audit",
+      "source_url": "https://transport.wb.gov.in/",
+      "verification_status": "PARTIALLY_VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "MEDIUM",
+      "audit_note": "Segmented stands (Ultadanga-Karunamoyee, Karunamoyee-Sector V) operate on the ground, but verified stand-by-stand GPS stops and continuous schedule lack full validation; excluded from active recommendations."
     },
     "feeder_auto_newtown_sector_v": {
       "line_id": "feeder_auto_newtown_sector_v",
@@ -216,7 +456,25 @@
         "new_town_biswa_bangla"
       ],
       "avg_segment_min": 6,
-      "fare_scheme": "auto_shared"
+      "fare_scheme": "auto_shared",
+      "route_id": "feeder_auto_newtown_sector_v",
+      "route_name": "New Town–Sector V Shared Auto / E-Shuttle",
+      "origin_stop_id": "sector_v_metro",
+      "destination_stop_id": "new_town_biswa_bangla",
+      "ordered_stop_ids": [
+        "sector_v_metro",
+        "college_more_sector_v",
+        "new_town_biswa_bangla"
+      ],
+      "direction": "bidirectional",
+      "last_verified": "2026-11-29",
+      "operator": "New Town Shared Auto / E-Shuttle (Unverified)",
+      "source_name": "Kolkata One v1.1.1 Route Integrity Audit",
+      "source_url": "https://transport.wb.gov.in/",
+      "verification_status": "UNVERIFIED",
+      "service_status": "UNVERIFIED",
+      "confidence": "LOW",
+      "audit_note": "Lacks authoritative operator stop sequence and verified stand coordinates; excluded from active recommendations."
     }
   },
   "walking_links": [
@@ -290,5 +548,9 @@
       "duration_min": 14,
       "description": "Surface link between Shahid Khudiram (Blue) and Kavi Subhash (Orange)."
     }
-  ]
+  ],
+  "meta": {
+    "last_verified": "2026-11-29",
+    "bus_and_auto_routing_note": "Hard-coded summary bus/auto entries in transitNetwork.json are audited and inactive for graph routing; live recommendations come strictly from VERIFIED entries in kolkataBuses.json and kolkataAutos.json."
+  }
 }

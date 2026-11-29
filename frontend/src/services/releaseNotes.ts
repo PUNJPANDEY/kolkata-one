@@ -7,10 +7,27 @@ export interface ReleaseNoteEntry {
   bugFixes: string[];
 }
 
-export const CURRENT_APP_VERSION = '1.1.0';
+export const CURRENT_APP_VERSION = '1.1.1';
 export const ACK_VERSION_KEY = 'kolkata_one_last_ack_version_v1';
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '1.1.1': {
+    version: '1.1.1',
+    releaseDate: '2026-11-29',
+    title: 'Transit Route Accuracy & Reliability Update',
+    newFeatures: [
+      'Added explicit verification provenance and service status metadata (VERIFIED, PARTIALLY_VERIFIED, UNVERIFIED, INACTIVE) across all transit datasets.',
+      'Added dedicated stand-to-stand shared-auto registry (kolkataAutos.json) requiring verified coordinates and stop ordering.',
+    ],
+    improvements: [
+      'Removed unverified fallback bus corridors, proximity-based direct auto guesses, and fabricated feeder-auto station legs.',
+      'Re-audited 405 OSM bus directions: kept 388 intact routes verified, cleaned duplicate same-name stops, and excluded 17 incomplete-stop express highway gaps.',
+      'Cleared inaccurate summary bus/auto entries (such as conflated S-12/AC-12 and incorrect 215A stop lists) from the backbone graph.',
+    ],
+    bugFixes: [
+      'Fixed unavailable bus and shared-auto queries to display honest messages ("No verified direct bus route found." / "Shared-auto service not verified for this journey.") instead of synthetic routes.',
+    ],
+  },
   '1.1.0': {
     version: '1.1.0',
     releaseDate: '2026-11-28',

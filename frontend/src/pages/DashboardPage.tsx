@@ -49,12 +49,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     },
     {
       title: 'Bidhannagar Road ↔ College More, Sector V',
-      tag: 'Suburban Feeder Line',
+      tag: 'Verified OSM Bus Corridor',
       origId: 'bidhannagar_station',
       destId: 'college_more_sector_v',
-      time: '12 min via Shared Auto',
-      fare: '₹20 Est.',
-      modes: ['Shared Auto', 'Bus'],
+      time: '35 min via Bus S-30A',
+      fare: '₹11 Est.',
+      modes: ['Bus'],
       highlight: false,
     },
   ];

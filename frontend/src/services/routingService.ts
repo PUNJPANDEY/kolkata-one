@@ -7,6 +7,7 @@ import kolkataHubsRaw from '../data/kolkataHubs.json';
 import networkRaw from '../data/transitNetwork.json';
 import metroRaw from '../data/kolkataMetro.json';
 import busRaw from '../data/kolkataBuses.json';
+import autosRaw from '../data/kolkataAutos.json';
 import {
   Coordinates,
   FareDetails,
@@ -88,6 +89,39 @@ interface BusRouteEntry {
   confidence: string;
   osm_relation_id: number;
   last_verified: string;
+  verification_status?: string;
+  service_status?: string;
+}
+
+export interface AutoStandEntry {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+}
+
+export interface AutoCorridorEntry {
+  route_id: string;
+  mode: string;
+  route_name: string;
+  operator: string;
+  origin_stop_id: string;
+  destination_stop_id: string;
+  ordered_stop_ids: string[];
+  direction: string;
+  source_name: string;
+  source_url: string;
+  last_verified: string;
+  verification_status: string;
+  service_status: string;
+  confidence: string;
+  fare_inr?: number;
+  avg_duration_min?: number;
+}
+
+export interface AutosDatasetShape {
+  stands: Record<string, AutoStandEntry>;
+  corridors: AutoCorridorEntry[];
 }
 
 const METRO_DATA = metroRaw as {
@@ -135,6 +169,8 @@ const NETWORK = networkRaw as {
       stops: string[];
       avg_segment_min: number;
       fare_scheme: string;
+      verification_status?: string;
+      service_status?: string;
     }
   >;
   walking_links: {
@@ -146,6 +182,22 @@ const NETWORK = networkRaw as {
   }[];
 };
 
+const AUTOS_DATA = autosRaw as AutosDatasetShape;
+
+function isRouteVerifiedAndActive(rt: {
+  verification_status?: string;
+  service_status?: string;
+  ordered_stop_ids?: string[];
+  stop_ids?: string[];
+}): boolean {
+  const seq = rt.ordered_stop_ids || rt.stop_ids || [];
+  return (
+    rt.verification_status === 'VERIFIED' &&
+    rt.service_status === 'ACTIVE' &&
+    seq.length >= 2
+  );
+}
+
 const DATA_VERIFIED_DATE = METRO_DATA.meta.last_verified || '2026-11-26';
 const METRO_LINES_BY_ID: Record<string, MetroLineEntry> = Object.fromEntries(
   METRO_DATA.lines.map((l) => [l.line_id, l])
@@ -154,6 +206,7 @@ const METRO_LINES_BY_ID: Record<string, MetroLineEntry> = Object.fromEntries(
 const STOP_TO_BUS_ROUTES: Map<string, [number, number][]> = (() => {
   const map = new Map<string, [number, number][]>();
   BUS_DATA.routes.forEach((rt, ridx) => {
+    if (!isRouteVerifiedAndActive(rt)) return;
     rt.stop_ids.forEach((sid, pos) => {
       const list = map.get(sid);
       if (list) list.push([ridx, pos]);
@@ -756,7 +809,8 @@ function buildMetroCandidates(origin: PlacePoint, dest: PlacePoint): RawCandidat
     dest.coordinates.lat,
     dest.coordinates.lng
   );
-  const maxAccessM = directM < 2200 ? 1000 : 3200;
+  // Only offer walkable Metro station access (<= 1150m); never fabricate unverified feeder autos.
+  const maxAccessM = directM < 2200 ? 1000 : 1150;
   const origMetros = findNearestMetroStations(origin.coordinates, maxAccessM, 3);
   const destMetros = findNearestMetroStations(dest.coordinates, maxAccessM, 3);
   if (origMetros.length === 0 || destMetros.length === 0) return [];
@@ -782,52 +836,24 @@ function buildMetroCandidates(origin: PlacePoint, dest: PlacePoint): RawCandidat
       if (isDetourAccessHub(origin.coordinates, dest.coordinates, { lat: ost.lat, lng: ost.lng }, directM)) continue;
       if (totalMetroM > directM * 2.5 + 2500) continue;
 
+      if (dmOrig > 1150 || dmDest > 1150) continue;
+
       const legs: TransitLeg[] = [];
       if (dmOrig > 15) {
         const oc = { lat: ost.lat, lng: ost.lng };
-        if (dmOrig <= 1150) {
-          const wMin = Math.max(1, Math.round(dmOrig / 75));
-          legs.push(
-            makeWalkLeg(
-              legs.length,
-              origin.name,
-              ost.name,
-              origin.coordinates,
-              oc,
-              dmOrig,
-              wMin,
-              `Walk ${dmOrig}m (${wMin} min) to ${ost.name} (${ost.short_line}).`
-            )
-          );
-        } else {
-          const roadM = Math.round(dmOrig * 1.28);
-          const aMin = Math.max(6, Math.round((roadM / 1000 / 18) * 60 + 3));
-          const fd = buildLegFareDetails('auto', roadM / 1000);
-          legs.push({
-            leg_id: `metro_acc_auto_${legs.length}`,
-            mode: 'auto',
-            line_name: `Feeder Auto / E-Rickshaw to ${ost.name}`,
-            from_stop: origin.name,
-            to_stop: ost.name,
-            from_coordinates: { lat: origin.coordinates.lat, lng: origin.coordinates.lng },
-            to_coordinates: oc,
-            duration_minutes: aMin,
-            fare_inr: fd.amount_inr || 12,
-            fare_details: fd,
-            walking_meters: 0,
-            distance_meters: roadM,
-            instructions: `Take a shared auto / Toto (${(roadM / 1000).toFixed(1)} km, ~${aMin} min) to ${ost.name}.`,
-            intermediate_stops: [],
-            schedule_frequency_min: 4,
-            crowd_status: 'Moderate',
-            status_label: 'ESTIMATED',
-            geometry: [
-              [origin.coordinates.lat, origin.coordinates.lng],
-              [oc.lat, oc.lng],
-            ],
-            service_category: 'Shared Auto Feeder',
-          });
-        }
+        const wMin = Math.max(1, Math.round(dmOrig / 75));
+        legs.push(
+          makeWalkLeg(
+            legs.length,
+            origin.name,
+            ost.name,
+            origin.coordinates,
+            oc,
+            dmOrig,
+            wMin,
+            `Walk ${dmOrig}m (${wMin} min) to ${ost.name} (${ost.short_line}).`
+          )
+        );
       }
 
       const lineTitles: string[] = [];
@@ -883,22 +909,22 @@ function buildMetroCandidates(origin: PlacePoint, dest: PlacePoint): RawCandidat
           const uSt = METRO_DATA.stations[grp.from_id];
           const vSt = METRO_DATA.stations[grp.to_id];
           const sameSys = grp.edge.same_system;
-          const ixMode: TransitMode = sameSys ? 'walking' : 'auto';
+          const ixMode: TransitMode = 'walking';
           const fd = buildLegFareDetails(ixMode, grp.edge.distance_meters / 1000);
           legs.push({
             leg_id: `metro_ix_${legs.length}`,
             mode: ixMode,
             line_name: sameSys
               ? 'Metro Interchange'
-              : 'Surface Station Link (Kavi Subhash Blue Closed)',
+              : 'Surface Station Walk (Kavi Subhash Blue Closed)',
             from_stop: uSt.name,
             to_stop: vSt.name,
             from_coordinates: { lat: uSt.lat, lng: uSt.lng },
             to_coordinates: { lat: vSt.lat, lng: vSt.lng },
-            duration_minutes: grp.edge.duration,
+            duration_minutes: sameSys ? grp.edge.duration : Math.max(16, grp.edge.duration),
             fare_inr: fd.amount_inr || 0,
             fare_details: fd,
-            walking_meters: grp.edge.walking_meters,
+            walking_meters: grp.edge.walking_meters || grp.edge.distance_meters,
             distance_meters: grp.edge.distance_meters,
             instructions: grp.edge.note,
             intermediate_stops: [],
@@ -915,51 +941,19 @@ function buildMetroCandidates(origin: PlacePoint, dest: PlacePoint): RawCandidat
 
       if (dmDest > 15) {
         const dc = { lat: dst.lat, lng: dst.lng };
-        if (dmDest <= 1150) {
-          const wMin = Math.max(1, Math.round(dmDest / 75));
-          legs.push(
-            makeWalkLeg(
-              legs.length,
-              dst.name,
-              dest.name,
-              dc,
-              dest.coordinates,
-              dmDest,
-              wMin,
-              `Exit ${dst.name} and walk ${dmDest}m (${wMin} min) to ${dest.name}.`
-            )
-          );
-        } else {
-          const roadM = Math.round(dmDest * 1.28);
-          const aMin = Math.max(6, Math.round((roadM / 1000 / 18) * 60 + 3));
-          const fd = buildLegFareDetails('auto', roadM / 1000);
-          legs.push({
-            leg_id: `metro_egress_auto_${legs.length}`,
-            mode: 'auto',
-            line_name: `Last-Mile Auto / E-Rickshaw from ${dst.name}`,
-            from_stop: dst.name,
-            to_stop: dest.name,
-            from_coordinates: dc,
-            to_coordinates: { lat: dest.coordinates.lat, lng: dest.coordinates.lng },
-            duration_minutes: aMin,
-            fare_inr: fd.amount_inr || 12,
-            fare_details: fd,
-            walking_meters: 0,
-            distance_meters: roadM,
-            instructions: `Exit ${dst.name} and take a shared auto / Toto (${(roadM / 1000).toFixed(
-              1
-            )} km, ~${aMin} min) to ${dest.name}.`,
-            intermediate_stops: [],
-            schedule_frequency_min: 4,
-            crowd_status: 'Moderate',
-            status_label: 'ESTIMATED',
-            geometry: [
-              [dc.lat, dc.lng],
-              [dest.coordinates.lat, dest.coordinates.lng],
-            ],
-            service_category: 'Shared Auto Feeder',
-          });
-        }
+        const wMin = Math.max(1, Math.round(dmDest / 75));
+        legs.push(
+          makeWalkLeg(
+            legs.length,
+            dst.name,
+            dest.name,
+            dc,
+            dest.coordinates,
+            dmDest,
+            wMin,
+            `Exit ${dst.name} and walk ${dmDest}m (${wMin} min) to ${dest.name}.`
+          )
+        );
       }
 
       const cand = finalizeCandidate(
@@ -1018,6 +1012,7 @@ function buildVerifiedBusCandidates(origin: PlacePoint, dest: PlacePoint): RawCa
   const directMatches: { metric: number; cand: RawCandidate }[] = [];
 
   for (const rt of BUS_DATA.routes) {
+    if (!isRouteVerifiedAndActive(rt)) continue;
     const sids = rt.stop_ids;
     const oIndices: [number, number][] = [];
     const dIndices: [number, number][] = [];
@@ -1375,6 +1370,16 @@ function buildSpecialBackboneCandidates(origin: PlacePoint, dest: PlacePoint): R
   for (const h of VERIFIED_HUBS) adj.set(h.id, []);
 
   for (const [lid, line] of Object.entries(NETWORK.lines)) {
+    // Exclude unverified/inactive corridors and summary bus/auto shortcuts;
+    // bus and shared-auto matching is governed exclusively by verified datasets.
+    if (
+      (line.verification_status && line.verification_status !== 'VERIFIED') ||
+      (line.service_status && line.service_status !== 'ACTIVE') ||
+      line.mode === 'bus' ||
+      line.mode === 'auto'
+    ) {
+      continue;
+    }
     for (let i = 0; i < line.stops.length - 1; i++) {
       const u = hubMap.get(line.stops[i]);
       const v = hubMap.get(line.stops[i + 1]);
@@ -1576,94 +1581,37 @@ function buildSpecialBackboneCandidates(origin: PlacePoint, dest: PlacePoint): R
         }
 
         const legs: TransitLeg[] = [];
+        if (dmO > 1150 || dmD > 1150) continue;
         if (dmO > 15) {
-          if (dmO <= 1150) {
-            legs.push(
-              makeWalkLeg(
-                0,
-                origin.name,
-                oh.name,
-                origin.coordinates,
-                oh.coordinates,
-                dmO,
-                Math.max(1, Math.round(dmO / 75)),
-                `Walk ${dmO}m to ${oh.name}.`
-              )
-            );
-          } else {
-            const roadM = Math.round(dmO * 1.25);
-            const aMin = Math.max(6, Math.round((roadM / 1000 / 18) * 60 + 3));
-            const fd = buildLegFareDetails('auto', dmO / 1000);
-            legs.push({
-              leg_id: `bb_acc_${legs.length}`,
-              mode: 'auto',
-              line_name: `Feeder Auto to ${oh.name}`,
-              from_stop: origin.name,
-              to_stop: oh.name,
-              from_coordinates: origin.coordinates,
-              to_coordinates: oh.coordinates,
-              duration_minutes: aMin,
-              fare_inr: fd.amount_inr || 12,
-              fare_details: fd,
-              walking_meters: 0,
-              distance_meters: roadM,
-              instructions: `Take shared auto (${(roadM / 1000).toFixed(1)} km, ~${aMin} min) to ${oh.name}.`,
-              intermediate_stops: [],
-              schedule_frequency_min: 4,
-              crowd_status: 'Moderate',
-              status_label: 'ESTIMATED',
-              geometry: [
-                [origin.coordinates.lat, origin.coordinates.lng],
-                [oh.coordinates.lat, oh.coordinates.lng],
-              ],
-            });
-          }
+          legs.push(
+            makeWalkLeg(
+              0,
+              origin.name,
+              oh.name,
+              origin.coordinates,
+              oh.coordinates,
+              dmO,
+              Math.max(1, Math.round(dmO / 75)),
+              `Walk ${dmO}m to ${oh.name}.`
+            )
+          );
         }
 
         legs.push(...coreLegs);
 
         if (dmD > 15) {
-          if (dmD <= 1150) {
-            legs.push(
-              makeWalkLeg(
-                legs.length,
-                dh.name,
-                dest.name,
-                dh.coordinates,
-                dest.coordinates,
-                dmD,
-                Math.max(1, Math.round(dmD / 75)),
-                `Walk ${dmD}m from ${dh.name} to ${dest.name}.`
-              )
-            );
-          } else {
-            const roadM = Math.round(dmD * 1.25);
-            const aMin = Math.max(6, Math.round((roadM / 1000 / 18) * 60 + 3));
-            const fd = buildLegFareDetails('auto', dmD / 1000);
-            legs.push({
-              leg_id: `bb_eg_${legs.length}`,
-              mode: 'auto',
-              line_name: `Last-Mile Auto from ${dh.name}`,
-              from_stop: dh.name,
-              to_stop: dest.name,
-              from_coordinates: dh.coordinates,
-              to_coordinates: dest.coordinates,
-              duration_minutes: aMin,
-              fare_inr: fd.amount_inr || 12,
-              fare_details: fd,
-              walking_meters: 0,
-              distance_meters: roadM,
-              instructions: `Take shared auto (${(roadM / 1000).toFixed(1)} km, ~${aMin} min) to ${dest.name}.`,
-              intermediate_stops: [],
-              schedule_frequency_min: 4,
-              crowd_status: 'Moderate',
-              status_label: 'ESTIMATED',
-              geometry: [
-                [dh.coordinates.lat, dh.coordinates.lng],
-                [dest.coordinates.lat, dest.coordinates.lng],
-              ],
-            });
-          }
+          legs.push(
+            makeWalkLeg(
+              legs.length,
+              dh.name,
+              dest.name,
+              dh.coordinates,
+              dest.coordinates,
+              dmD,
+              Math.max(1, Math.round(dmD / 75)),
+              `Walk ${dmD}m from ${dh.name} to ${dest.name}.`
+            )
+          );
         }
 
         const sig = legs
@@ -1751,96 +1699,11 @@ function buildDirectSurfaceFallbacks(
     )
   );
 
-  if (!hasVerifiedBus) {
-    const busKm = roadM / 1000;
-    const busDur = Math.max(12, Math.round((busKm / 16) * 60 + 7));
-    const bFare = buildLegFareDetails('bus', busKm, '', 'wb_ordinary_bus');
-    results.push(
-      finalizeCandidate(
-        `fallback_bus_${origin.id}_${dest.id}`,
-        'Local Bus / Arterial Corridor (Route Number Unverified)',
-        'Unmapped Surface Bus Corridor',
-        [
-          {
-            leg_id: 'bus_fallback_0',
-            mode: 'bus',
-            line_name: 'Local Surface Bus / Shuttle (Ask locally for route board)',
-            from_stop: origin.name,
-            to_stop: dest.name,
-            from_coordinates: origin.coordinates,
-            to_coordinates: dest.coordinates,
-            duration_minutes: busDur,
-            fare_inr: bFare.amount_inr || 10,
-            fare_details: bFare,
-            walking_meters: 0,
-            distance_meters: roadM,
-            instructions: `No direct single route number was verified in our OSM bus database between ${origin.name} and ${dest.name}; take a local arterial bus or shared auto corridor along ~${busKm.toFixed(
-              1
-            )} km.`,
-            intermediate_stops: [],
-            schedule_frequency_min: 14,
-            crowd_status: 'High',
-            status_label: 'ESTIMATED',
-            geometry: [
-              [origin.coordinates.lat, origin.coordinates.lng],
-              [dest.coordinates.lat, dest.coordinates.lng],
-            ],
-            service_category: 'Estimated Arterial Corridor',
-          },
-        ],
-        true,
-        'Estimated arterial corridor (exact route number not verified)'
-      )
-    );
-  }
+  // Never synthesize unverified fallback buses or proximity-guessed shared-auto corridors.
+  // Verified shared-auto candidates come strictly from matchVerifiedAutoCorridors().
 
   const crossesHooghly =
     (origin.coordinates.lng < 88.344) !== (dest.coordinates.lng < 88.344);
-
-  // Direct Shared Auto / E-Rickshaw corridor for practical 0.65 km – 5.8 km same-bank Kolkata trips
-  if (!crossesHooghly && directM >= 650 && directM <= 5800) {
-    const autoRoadM = Math.max(700, Math.round(directM * 1.24));
-    const autoKm = autoRoadM / 1000;
-    const autoDur = Math.max(6, Math.round((autoKm / 18.0) * 60 + 3));
-    const aFare = buildLegFareDetails('auto', autoKm);
-    results.push(
-      finalizeCandidate(
-        `direct_auto_${origin.id}_${dest.id}`,
-        'Shared Auto / E-Rickshaw (Direct Corridor)',
-        'Direct Point-to-Point Auto Stand Link',
-        [
-          {
-            leg_id: 'auto_direct_0',
-            mode: 'auto',
-            line_name: 'Shared Auto / E-Rickshaw (Toto) Corridor',
-            from_stop: origin.name,
-            to_stop: dest.name,
-            from_coordinates: origin.coordinates,
-            to_coordinates: dest.coordinates,
-            duration_minutes: autoDur,
-            fare_inr: aFare.amount_inr || 12,
-            fare_details: aFare,
-            walking_meters: 0,
-            distance_meters: autoRoadM,
-            instructions: `Take a direct shared auto or e-rickshaw (~${autoKm.toFixed(
-              1
-            )} km, ~${autoDur} min) toward ${dest.name}. Confirm stand board with the driver before boarding.`,
-            intermediate_stops: [],
-            schedule_frequency_min: 4,
-            crowd_status: 'Moderate',
-            status_label: 'ESTIMATED',
-            geometry: [
-              [origin.coordinates.lat, origin.coordinates.lng],
-              [dest.coordinates.lat, dest.coordinates.lng],
-            ],
-            service_category: 'Shared Auto / E-Rickshaw',
-          },
-        ],
-        false,
-        `Direct shared auto / Toto (${autoKm.toFixed(1)} km)`
-      )
-    );
-  }
 
   const walkBaseM = crossesHooghly
     ? haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, 22.5851, 88.3468) +
@@ -2062,8 +1925,8 @@ function evaluateModeFeasibility(
     dest.coordinates.lat,
     dest.coordinates.lng
   );
-  const nearMOrig = findNearestMetroStations(origin.coordinates, 2200, 1);
-  const nearMDest = findNearestMetroStations(dest.coordinates, 2200, 1);
+  const nearMOrig = findNearestMetroStations(origin.coordinates, 1150, 1);
+  const nearMDest = findNearestMetroStations(dest.coordinates, 1150, 1);
   const hubById = new Map(VERIFIED_HUBS.map((h) => [h.id, h]));
 
   const nearHub = (c: Coordinates, ids: string[], maxM: number) =>
@@ -2077,16 +1940,13 @@ function evaluateModeFeasibility(
 
   const nearTramOrig = nearHub(origin.coordinates, ['esplanade_hub', 'college_street', 'blue_shyambazar'], 950);
   const nearTramDest = nearHub(dest.coordinates, ['esplanade_hub', 'college_street', 'blue_shyambazar'], 950);
-  const nearFerryOrig = nearHub(origin.coordinates, ['howrah_ghat', 'fairlie_ghat', 'babu_ghat'], 1500);
-  const nearFerryDest = nearHub(dest.coordinates, ['howrah_ghat', 'fairlie_ghat', 'babu_ghat'], 1500);
+  const nearFerryOrig = nearHub(origin.coordinates, ['howrah_ghat', 'fairlie_ghat', 'babu_ghat'], 1150);
+  const nearFerryDest = nearHub(dest.coordinates, ['howrah_ghat', 'fairlie_ghat', 'babu_ghat'], 1150);
 
   return modesOrder.map(([mKey, mLabel]) => {
-    let matching = candidates.filter(
-      (c) => c.primary_modes.includes(mKey) && (mKey !== 'bus' || !c._unverified)
+    const matching = candidates.filter(
+      (c) => c.primary_modes.includes(mKey) && !c._unverified
     );
-    if (matching.length === 0 && mKey === 'bus') {
-      matching = candidates.filter((c) => c.primary_modes.includes(mKey));
-    }
     if (matching.length > 0) {
       const best = [...matching].sort(
         (a, b) => a.total_duration_minutes - b.total_duration_minutes
@@ -2177,6 +2037,30 @@ function evaluateModeFeasibility(
         pricing_source: 'Eastern Railway EMU Tariff',
       };
     }
+    if (mKey === 'bus') {
+      return {
+        mode: mKey,
+        label: mLabel,
+        status: 'No supported route found',
+        feasible: false,
+        reason: 'No verified direct bus route found.',
+        fare_display: 'Unavailable',
+        fare_type: 'unavailable',
+        pricing_source: 'WB Transport Dept. / Verified OSM Bus Network',
+      };
+    }
+    if (mKey === 'auto') {
+      return {
+        mode: mKey,
+        label: mLabel,
+        status: 'No supported route found',
+        feasible: false,
+        reason: 'Shared-auto service not verified for this journey.',
+        fare_display: 'Unavailable',
+        fare_type: 'unavailable',
+        pricing_source: 'WB Transport Dept. RTA Framework',
+      };
+    }
     if (mKey === 'walking') {
       return {
         mode: mKey,
@@ -2194,7 +2078,7 @@ function evaluateModeFeasibility(
       label: mLabel,
       status: 'No supported route found',
       feasible: false,
-      reason: `No direct ${mLabel.toLowerCase()} option generated for this corridor.`,
+      reason: 'Route information currently unavailable.',
       fare_display: 'Unavailable',
       fare_type: 'unavailable',
       pricing_source: 'Local Transit Estimate',
@@ -2229,6 +2113,132 @@ function toLocationItem(point: PlacePoint, feeders: SurroundingStop[]): Location
   };
 }
 
+export function matchVerifiedAutoCorridors(
+  origin: PlacePoint,
+  dest: PlacePoint,
+  autoDatasetOverride?: AutosDatasetShape,
+  maxStandWalkM = 400
+): RawCandidate[] {
+  const ds = autoDatasetOverride ?? AUTOS_DATA;
+  const stands = ds.stands || {};
+  const corridors = ds.corridors || [];
+  const results: RawCandidate[] = [];
+
+  for (const corr of corridors) {
+    if (!isRouteVerifiedAndActive(corr)) continue;
+    const stopIds = corr.ordered_stop_ids || [];
+    if (stopIds.length < 2) continue;
+
+    const oHits: [number, number][] = [];
+    const dHits: [number, number][] = [];
+    stopIds.forEach((sid, idx) => {
+      const st = stands[sid];
+      if (!st) return;
+      const dmO = Math.round(haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, st.lat, st.lng));
+      const dmD = Math.round(haversineMetersCoords(dest.coordinates.lat, dest.coordinates.lng, st.lat, st.lng));
+      if (dmO <= maxStandWalkM) oHits.push([idx, dmO]);
+      if (dmD <= maxStandWalkM) dHits.push([idx, dmD]);
+    });
+    if (oHits.length === 0 || dHits.length === 0) continue;
+
+    let bestPair: [number, number, number, number] | null = null;
+    let bestCost = 1e9;
+    for (const [i, wo] of oHits) {
+      for (const [j, wd] of dHits) {
+        if (j <= i) continue;
+        const cost = wo + wd + (j - i) * 50;
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestPair = [i, j, wo, wd];
+        }
+      }
+    }
+    if (!bestPair) continue;
+
+    const [i, j, wo, wd] = bestPair;
+    const segIds = stopIds.slice(i, j + 1);
+    if (segIds.some((sid) => !stands[sid])) continue;
+    const sOrig = stands[segIds[0]];
+    const sDest = stands[segIds[segIds.length - 1]];
+    let segDistM = 0;
+    for (let k = 0; k < segIds.length - 1; k++) {
+      const sa = stands[segIds[k]];
+      const sb = stands[segIds[k + 1]];
+      segDistM += Math.round(haversineMetersCoords(sa.lat, sa.lng, sb.lat, sb.lng) * 1.18);
+    }
+    segDistM = Math.max(400, segDistM);
+    const durMin = Math.max(5, Math.round((segDistM / 1000 / 18) * 60 + 3));
+    const aFare = buildLegFareDetails('auto', segDistM / 1000);
+    if (corr.fare_inr) aFare.amount_inr = corr.fare_inr;
+
+    const legs: TransitLeg[] = [];
+    if (wo > 30) {
+      legs.push(
+        makeWalkLeg(
+          0,
+          origin.name,
+          sOrig.name,
+          origin.coordinates,
+          { lat: sOrig.lat, lng: sOrig.lng },
+          wo,
+          Math.max(1, Math.round(wo / 75)),
+          `Walk ${wo}m to ${sOrig.name}.`
+        )
+      );
+    }
+    legs.push({
+      leg_id: `auto_verified_${corr.route_id}`,
+      mode: 'auto',
+      line_name: corr.route_name,
+      route_number: corr.route_id,
+      direction: corr.direction,
+      stop_count: segIds.length - 1,
+      operator: corr.operator,
+      service_category: 'Verified Shared Auto Stand',
+      from_stop: sOrig.name,
+      to_stop: sDest.name,
+      from_coordinates: { lat: sOrig.lat, lng: sOrig.lng },
+      to_coordinates: { lat: sDest.lat, lng: sDest.lng },
+      duration_minutes: durMin,
+      fare_inr: aFare.amount_inr || 15,
+      fare_details: aFare,
+      walking_meters: 0,
+      distance_meters: segDistM,
+      instructions: `Board verified shared auto (${corr.route_name}) at ${sOrig.name} and alight at ${sDest.name}.`,
+      intermediate_stops: segIds.slice(1, -1).map((sid) => stands[sid].name),
+      schedule_frequency_min: 5,
+      crowd_status: 'Moderate',
+      status_label: 'ESTIMATED',
+      geometry: segIds.map((sid) => [stands[sid].lat, stands[sid].lng] as [number, number]),
+    });
+    if (wd > 30) {
+      legs.push(
+        makeWalkLeg(
+          legs.length,
+          sDest.name,
+          dest.name,
+          { lat: sDest.lat, lng: sDest.lng },
+          dest.coordinates,
+          wd,
+          Math.max(1, Math.round(wd / 75)),
+          `Walk ${wd}m from ${sDest.name} to ${dest.name}.`
+        )
+      );
+    }
+    results.push(
+      finalizeCandidate(
+        `auto_${corr.route_id}_${sOrig.id}_${sDest.id}`,
+        `Shared Auto (${corr.route_name})`,
+        'Verified Shared Auto Corridor',
+        legs,
+        false,
+        `${sOrig.name} → ${sDest.name} verified stand corridor`
+      )
+    );
+  }
+  return results;
+}
+
 export async function computeLocalJourneyPlan(
   origin: PlacePoint,
   destination: PlacePoint,
@@ -2255,10 +2265,11 @@ export async function computeLocalJourneyPlan(
 
   const metroCands = buildMetroCandidates(origin, destination);
   const busCands = buildVerifiedBusCandidates(origin, destination);
+  const autoCands = matchVerifiedAutoCorridors(origin, destination);
   const backboneCands = buildSpecialBackboneCandidates(origin, destination);
   const surfaceCands = buildDirectSurfaceFallbacks(origin, destination, busCands.length > 0);
 
-  const combined = [...metroCands, ...busCands, ...backboneCands, ...surfaceCands];
+  const combined = [...metroCands, ...busCands, ...autoCands, ...backboneCands, ...surfaceCands];
   const deduped: RawCandidate[] = [];
   const seenSig = new Set<string>();
   for (const c of combined) {
@@ -2277,7 +2288,9 @@ export async function computeLocalJourneyPlan(
   }
 
   if (filtered.length === 0) {
-    throw new Error("Can't go using the selected transport modes between these Kolkata locations.");
+    throw new Error(
+      'Route information currently unavailable. No verified route found for the selected transport modes between these Kolkata locations.'
+    );
   }
 
   const { options, executiveExplanation } = scoreAndRankOptions(filtered, preference);
