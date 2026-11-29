@@ -2,12 +2,14 @@
   "versionName": "1.1.2",
   "versionCode": 4,
   "tagName": "v1.1.2",
-  "releaseTitle": "Kolkata One v1.1.2 — MapLibre Vector Maps & In-App Update Notices",
-  "releaseDescription": "Upgraded transit map engine to MapLibre GL JS (OpenFreeMap vector tiles + 2D fallback) and added zero-overhead in-app update notices.",
+  "releaseTitle": "Kolkata One v1.1.2 — In-App Updates & Platform Reliability",
+  "releaseDescription": "Replaces push update infrastructure with lightweight in-app update notices on launch and resume, preserving manual update verification, MapLibre vector maps, and verified Kolkata transit routing.",
   "releaseNotes": [
-    "Upgraded interactive transit map rendering from Leaflet raster tiles to MapLibre GL JS vector tiles (OpenFreeMap) with 0°/35° camera tilt, rotation, and automatic OSM/2D fallback.",
-    "Added automatic in-app update notices on launch and background resume with Check for Updates and Maybe Later controls.",
-    "Added direct OpenStreetMap Fix map attribution links for upstream POI corrections without altering verified Kolkata transit data."
+    "Replaced push-based update announcements with automatic in-app update notices on launch and background resume when a newer published stable release is available.",
+    "Added Check for Updates (opens the existing manual update check without auto-downloading) and Maybe Later (remembers dismissal per version until a newer stable release ships).",
+    "Removed FCM/VAPID push-only dependencies, endpoints, workflows, and POST_NOTIFICATIONS permission while preserving unrelated app functionality and network-first PWA updates.",
+    "Enforced draft/prerelease exclusion, 6-hour cooldown deduplication, offline/stale-response safety, and active-navigation deferral.",
+    "Preserved MapLibre GL JS vector maps, 2D fallback, verified transit datasets, and honest route-integrity safeguards across Android APK, iPhone Home Screen PWA, and desktop web."
   ],
   "releaseDate": "2026-11-29",
   "apkDownloadUrl": "https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.2/KolkataOne-v1.1.2.apk",

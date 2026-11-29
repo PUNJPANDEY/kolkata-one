@@ -14,18 +14,18 @@ export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
   '1.1.2': {
     version: '1.1.2',
     releaseDate: '2026-11-29',
-    title: 'MapLibre Vector Maps & In-App Update Notices',
+    title: 'In-App Updates & Platform Reliability',
     newFeatures: [
-      'Upgraded the interactive transit map engine from Leaflet to MapLibre GL JS (OpenFreeMap vector tiles + automatic 2D/OSM fallback) with 0°/35° corridor tilt and smooth rotation.',
-      'Added automatic in-app update notices on app launch and resume with Check for Updates and Maybe Later controls, plus the Latest Release Info view.',
-      'Added upstream OpenStreetMap Fix map attribution links inside MapLibre and Report Issue dialogs.',
+      'Replaced push-based update announcements with automatic in-app update notices on launch and resume when a newer published stable release is detected.',
+      'Added Check for Updates (invoking the manual update workflow without auto-downloading) and Maybe Later (persisting dismissal per version until a newer stable version ships).',
     ],
     improvements: [
-      'Added network-first release-manifest caching in the PWA Service Worker so Home Screen installations discover new releases promptly.',
-      'Preserved active turn-by-turn navigation without interrupting trips with update modals or reloads.',
+      'Removed FCM/VAPID push-only code, dependencies, serverless endpoints, and workflows while keeping unrelated functionality and network-first PWA updates.',
+      'Added network-first release-manifest caching in the Service Worker so PWA installations discover new releases reliably.',
+      'Preserved MapLibre GL JS vector maps, 2D fallback, verified transit datasets, and active turn-by-turn navigation without update modal interruptions.',
     ],
     bugFixes: [
-      'Prevented draft/prerelease GitHub Releases and unverified manifest entries from triggering false update announcements.',
+      'Excluded draft and prerelease GitHub Releases, deduplicated repeated checks with a 6-hour cooldown, and handled offline/stale responses without false update prompts.',
     ],
   },
   '1.1.1': {

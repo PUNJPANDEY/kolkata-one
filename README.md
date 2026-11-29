@@ -50,8 +50,7 @@
 
 ## What's New in v1.1.2
 
-- **Map Engine Upgrade (`Leaflet → MapLibre GL JS`):** Replaced raster Leaflet tiles with GPU-accelerated MapLibre GL JS + OpenFreeMap vector tiles (with smooth `0° / 35°` tilt, rotation, and automatic OSM/2D fallback) alongside direct upstream OpenStreetMap `Fix map` attribution links.
-- **In-App Update Notices (Android APK, iPhone PWA & Desktop):** Checks official published GitHub Releases on launch and resume (filtering out drafts/prereleases), displays a non-intrusive update notice with **Check for Updates** and **Maybe Later** (per-version dismissal), and preserves manual Android APK verification & network-first PWA Service Worker updates (`sw.js`).
+- **In-App Update Notices & Platform Reliability:** Replaced FCM/VAPID push-only infrastructure with lightweight in-app update announcements on launch and background resume (ignoring drafts/prereleases, respecting `6h` cooldown deduplication, offline/stale safety, and active-navigation deferral). Provides **Check for Updates** (preserving the manual download/install workflow) and **Maybe Later** (per-version dismissal until a newer stable release ships), alongside preserved MapLibre GL JS vector maps and verified Kolkata transit routing.
 
 ## What's New in v1.1.1
 

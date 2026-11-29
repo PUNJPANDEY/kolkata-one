@@ -5,15 +5,16 @@ All notable changes to **Kolkata One** by **Team AKYA** are documented in this f
 ## [1.1.2] - 2026-11-29
 
 ### Added
-- **Map Engine Upgrade (`Leaflet → MapLibre GL JS` + `OpenFreeMap`):**
-  - Replaced raster Leaflet tiles with GPU-accelerated vector rendering via `maplibre-gl`, `MapComponent.tsx`, `mapTileConfig.ts`, and `index.css` styling (`@import "maplibre-gl/dist/maplibre-gl.css"`).
-  - Configured zero-API-key **OpenFreeMap** vector styles (`positron` for Heritage Cream mode, `dark` for Midnight Indigo mode) backed by OpenStreetMap + OpenMapTiles data, plus automatic OSM raster fallback inside MapLibre and `Map2DFallback.tsx` if WebGL is unavailable.
-  - Preserved all transit hub markers, multi-mode route polylines, transfer nodes, Origin/Destination pins, live GPS tracking, map click-to-pick, fullscreen mode, zoom/fit controls, and added smooth camera rotation & optional `0° / 35°` corridor tilt.
-- **In-App Update Notices (Android APK, iPhone PWA & Desktop):**
-  - Added lightweight, zero-credential in-app update notices (`InAppUpdateNoticeModal.tsx`, `updateService.ts`) triggered on app launch and background resume when a newer published stable GitHub Release is detected.
-  - Enforces draft/prerelease exclusion, `6h` cooldown + in-flight request deduplication, active turn-by-turn navigation deferral, **Check for Updates** handoff to the manual updater, and persistent **Maybe Later** per-version dismissal until a newer stable release ships.
-  - Added `ReleaseAnnouncementModal.tsx` and network-first `release-manifest.json` caching inside `public/sw.js` so PWA installations always discover new releases cleanly.
-- **OSM Base-Map Label Attribution & Data Freshness Audit:** Audited commercial POI labels on base-map tiles (`Kankurgachi P-41, CIT Road`: upstream OpenStreetMap `node/9566133417` vs live tenant **The Belgian Waffle Co.**), confirmed zero stale retail POIs in local datasets, and added direct upstream OpenStreetMap [`Fix map`](https://www.openstreetmap.org/fixthemap) links inside `mapTileConfig.ts` and `ReportIssueModal.tsx`.
+- **In-App Update Announcements (Android APK, iPhone PWA & Desktop):**
+  - Replaced push-based update announcements with lightweight in-app update notices (`InAppUpdateNoticeModal.tsx`, `updateService.ts`) triggered on app launch and background resume when a newer published stable GitHub Release is detected.
+  - Added **Check for Updates** (hands off to the existing manual update check without auto-downloading or auto-installing) and **Maybe Later** (remembers dismissal per version until a newer stable release ships).
+  - Enforced draft/prerelease exclusion, `6h` cooldown + in-flight request deduplication, offline/stale-response safety, active turn-by-turn navigation deferral, and network-first `release-manifest.json` caching in `public/sw.js`.
+
+### Removed
+- **Push-Only Infrastructure:** Removed FCM/VAPID push-only dependencies (`@capacitor/push-notifications`, `web-push`, `@netlify/blobs`, `@types/web-push`), `pushEngine.ts`, `notificationService.ts`, `/api/push/*` endpoints, `POST_NOTIFICATIONS` manifest permission, `sw.js` push listeners, and push-broadcast workflows.
+
+### Preserved
+- **MapLibre Vector Maps & Verified Transit Routing:** Retained the MapLibre GL JS vector map (`OpenFreeMap` + OSM/2D fallback), verified transit datasets, routing safeguards, and manual Android APK / PWA update mechanisms.
 
 ---
 
