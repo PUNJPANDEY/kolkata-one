@@ -1,76 +1,532 @@
 {
   "meta": {
-    "source": "Kolkata One v1.1.1 Shared-Auto Audit (WB Transport Dept. RTA Framework)",
+    "source": "Kolkata One v1.1.2 Shared-Auto Registry (Corridor-by-Corridor Evidence Audit)",
     "last_verified": "2026-11-29",
-    "policy": "Only corridors with verification_status == 'VERIFIED' and service_status == 'ACTIVE' using verified stand-to-stand stop coordinates may be recommended. No proximity-based auto routes are fabricated.",
-    "total_corridors_audited": 2,
-    "total_verified_corridors": 0
+    "policy": "Surfaces ACTIVE shared-auto corridors with verification_status IN ('VERIFIED', 'PARTIALLY_VERIFIED'). Corridors whose stand coordinates mirror existing bus/hub intersections, or whose continuous direct operation or boarding bays lack independent source confirmation, are marked PARTIALLY_VERIFIED with an honest uncertainty label. Estimated fares always disclose their source and estimation method and are never labeled official. UNVERIFIED and DISCONTINUED routes are excluded.",
+    "total_corridors_audited": 12,
+    "total_verified_corridors": 1,
+    "total_partially_verified_corridors": 10
   },
   "stands": {
     "bidhannagar_station_stand": {
       "id": "bidhannagar_station_stand",
       "name": "Bidhannagar Road (Ultadanga) Auto Stand",
-      "lat": 22.5931,
-      "lng": 88.3931
+      "lat": 22.5924,
+      "lng": 88.3933
+    },
+    "pnb_salt_lake_stand": {
+      "id": "pnb_salt_lake_stand",
+      "name": "PNB More (Salt Lake) Auto Stand",
+      "lat": 22.591657,
+      "lng": 88.400133
+    },
+    "city_centre_stand": {
+      "id": "city_centre_stand",
+      "name": "City Centre (Salt Lake) Auto Stand",
+      "lat": 22.587099,
+      "lng": 88.407891
+    },
+    "central_park_stand": {
+      "id": "central_park_stand",
+      "name": "Central Park / Tank No. 5 Auto Stand",
+      "lat": 22.590474,
+      "lng": 88.415625
     },
     "karunamoyee_stand": {
       "id": "karunamoyee_stand",
-      "name": "Karunamoyee Auto Stand",
-      "lat": 22.5844,
-      "lng": 88.4225
+      "name": "Karunamoyee Terminal Auto Stand",
+      "lat": 22.5858,
+      "lng": 88.42202
+    },
+    "wipro_sector_v_stand": {
+      "id": "wipro_sector_v_stand",
+      "name": "Wipro More (Sector V) Auto Stand",
+      "lat": 22.578998,
+      "lng": 88.426699
     },
     "college_more_stand": {
       "id": "college_more_stand",
       "name": "College More (Sector V) Auto Stand",
-      "lat": 22.5729,
-      "lng": 88.4368
+      "lat": 22.5752,
+      "lng": 88.4335
+    },
+    "sdf_sector_v_stand": {
+      "id": "sdf_sector_v_stand",
+      "name": "SDF Crossing (Sector V) Auto Stand",
+      "lat": 22.568747,
+      "lng": 88.43057
+    },
+    "technopolis_stand": {
+      "id": "technopolis_stand",
+      "name": "Technopolis Auto / Shuttle Stand",
+      "lat": 22.580427,
+      "lng": 88.438056
+    },
+    "new_town_bus_stand": {
+      "id": "new_town_bus_stand",
+      "name": "New Town Bus Stand / DLF Auto Stop",
+      "lat": 22.58161,
+      "lng": 88.45273
+    },
+    "new_town_biswa_bangla": {
+      "id": "new_town_biswa_bangla",
+      "name": "New Town (Biswa Bangla Gate) Auto / Shuttle Stand",
+      "lat": 22.5801,
+      "lng": 88.4586
+    },
+    "narkel_bagan_stand": {
+      "id": "narkel_bagan_stand",
+      "name": "Narkel Bagan (New Town) Auto Stand",
+      "lat": 22.578636,
+      "lng": 88.472451
+    },
+    "sealdah_auto_stand": {
+      "id": "sealdah_auto_stand",
+      "name": "Sealdah Station Auto Stand",
+      "lat": 22.568,
+      "lng": 88.3711
+    },
+    "phoolbagan_auto_stand": {
+      "id": "phoolbagan_auto_stand",
+      "name": "Phoolbagan Metro Auto Stand",
+      "lat": 22.5721,
+      "lng": 88.3905
+    },
+    "kankurgachi_auto_stand": {
+      "id": "kankurgachi_auto_stand",
+      "name": "Kankurgachi Crossing Auto Stand",
+      "lat": 22.57994,
+      "lng": 88.390444
+    },
+    "jadavpur_8b_stand": {
+      "id": "jadavpur_8b_stand",
+      "name": "Jadavpur 8B Auto Stand",
+      "lat": 22.49565,
+      "lng": 88.37061
+    },
+    "tollygunge_phari_stand": {
+      "id": "tollygunge_phari_stand",
+      "name": "Tollygunge Phari Auto Stand",
+      "lat": 22.50346,
+      "lng": 88.34501
+    },
+    "tollygunge_metro_stand": {
+      "id": "tollygunge_metro_stand",
+      "name": "Mahanayak Uttam Kumar (Tollygunge) Metro Auto Stand",
+      "lat": 22.494769,
+      "lng": 88.345088
+    },
+    "ruby_metro_stand": {
+      "id": "ruby_metro_stand",
+      "name": "Ruby (Hemanta Mukhopadhyay) Metro Auto Stand",
+      "lat": 22.51332,
+      "lng": 88.40132
+    },
+    "gariahat_stand": {
+      "id": "gariahat_stand",
+      "name": "Gariahat Junction Auto Stand",
+      "lat": 22.51944,
+      "lng": 88.36515
+    },
+    "ballygunge_station_stand": {
+      "id": "ballygunge_station_stand",
+      "name": "Ballygunge Railway Station Auto Stand",
+      "lat": 22.52123,
+      "lng": 88.36945
+    },
+    "park_circus_stand": {
+      "id": "park_circus_stand",
+      "name": "Park Circus (7-Point) Auto Stand",
+      "lat": 22.54361,
+      "lng": 88.36676
+    },
+    "deshapriya_park_stand": {
+      "id": "deshapriya_park_stand",
+      "name": "Deshapriya Park / Rashbehari Auto Stand",
+      "lat": 22.5179,
+      "lng": 88.35596
+    },
+    "kalighat_metro_stand": {
+      "id": "kalighat_metro_stand",
+      "name": "Kalighat Metro / Rashbehari Auto Stand",
+      "lat": 22.51717,
+      "lng": 88.34556
+    },
+    "chingrighata_stand": {
+      "id": "chingrighata_stand",
+      "name": "Chingrighata Bypass Auto Stand",
+      "lat": 22.55802,
+      "lng": 88.41132
+    },
+    "beleghata_stand": {
+      "id": "beleghata_stand",
+      "name": "Beleghata Connector Auto Stand",
+      "lat": 22.56219,
+      "lng": 88.40797
     }
   },
   "corridors": [
     {
-      "route_id": "auto_ultadanga_karunamoyee_sector_v",
+      "route_id": "auto_ultadanga_karunamoyee",
       "mode": "auto",
-      "route_name": "Ultadanga – Karunamoyee – Sector V Shared Auto (Segmented Stands)",
+      "route_name": "Ultadanga – Karunamoyee Shared Auto",
       "operator": "Bidhannagar / Ultadanga Auto Union Stands",
       "origin_stop_id": "bidhannagar_station_stand",
-      "destination_stop_id": "college_more_stand",
+      "destination_stop_id": "karunamoyee_stand",
       "ordered_stop_ids": [
         "bidhannagar_station_stand",
-        "karunamoyee_stand",
-        "college_more_stand"
+        "pnb_salt_lake_stand",
+        "city_centre_stand",
+        "central_park_stand",
+        "karunamoyee_stand"
       ],
-      "direction": "Bidhannagar Road (Ultadanga) -> College More Sector V",
-      "source_name": "West Bengal Transport Dept. RTA Framework & Stand Audit",
-      "source_url": "https://transport.wb.gov.in/",
+      "direction": "Bidhannagar Road (Ultadanga) ↔ Karunamoyee",
+      "bidirectional": true,
+      "source_name": "The Times of India (Kolkata Auto Fare Report) & ShareAutos.in Kolkata Corridor Registry",
+      "source_url": "https://timesofindia.indiatimes.com/city/kolkata/operators-whims-at-play-as-auto-fare-rises-arbitrarily/articleshow/87889345.cms",
+      "last_verified": "2026-11-29",
+      "verification_status": "VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "HIGH",
+      "fare_status": "estimated",
+      "fare_inr": 15,
+      "fare_min_inr": 15,
+      "fare_max_inr": 25,
+      "fare_source": "Times of India (articleshow/87889345.cms) & Salt Lake commuter fare reports (non-official)",
+      "fare_estimation_method": "Estimated range combining common ₹15–₹20 baseline shared-auto stage fares with up to ₹25+ peak/unregulated surcharges reported by Times of India; never treated as an official government tariff.",
+      "avg_duration_min": 14,
+      "evidence_note": "Direct shared-auto operation and Ultadanga/Bidhannagar Station <-> Karunamoyee terminal boarding are corroborated by Times of India (articleshow/87889345.cms) and ShareAutos.in listings. Note: WB Transport/Bidhannagar Police do not publish stand GPS pins online, so dataset stop coordinates align to Bidhannagar Road, PNB, City Centre, Central Park, and Karunamoyee intersection nodes; union sub-variants also operate via CA Island.",
+      "audit_note": "Direct Salt Lake trunk shared-auto corridor verified via Times of India & ShareAutos.in; intersection coordinates anchored to Salt Lake transit nodes."
+    },
+    {
+      "route_id": "auto_karunamoyee_college_more",
+      "mode": "auto",
+      "route_name": "Karunamoyee – Sector V (College More) Shared Auto",
+      "operator": "Salt Lake Sector V Auto Union",
+      "origin_stop_id": "karunamoyee_stand",
+      "destination_stop_id": "sdf_sector_v_stand",
+      "ordered_stop_ids": [
+        "karunamoyee_stand",
+        "wipro_sector_v_stand",
+        "college_more_stand",
+        "sdf_sector_v_stand"
+      ],
+      "direction": "Karunamoyee ↔ College More / SDF (Sector V)",
+      "bidirectional": true,
+      "source_name": "Times of India Salt Lake Transit Coverage & ShareAutos / Commuter Guides",
+      "source_url": "https://shareautos.in/",
       "last_verified": "2026-11-29",
       "verification_status": "PARTIALLY_VERIFIED",
       "service_status": "ACTIVE",
       "confidence": "MEDIUM",
-      "fare_inr": 20,
-      "avg_duration_min": 18,
-      "audit_note": "Operates as segmented stands (Ultadanga–Karunamoyee and Karunamoyee–Sector V) rather than an authoritatively published single end-to-end timetable/fare dataset; excluded from active recommendations."
+      "fare_status": "estimated",
+      "fare_inr": 15,
+      "fare_min_inr": 12,
+      "fare_max_inr": 25,
+      "fare_source": "Sector V commuter reports & Green Line corridor fare comparisons (non-official)",
+      "fare_estimation_method": "Estimated short-to-medium Sector V feeder fare range (₹12–₹25 reflecting union stage rates and customized IT-park hops up to ₹25–₹35; Green Line Metro parallels Karunamoyee–Sector V at ₹5).",
+      "avg_duration_min": 10,
+      "evidence_note": "Downgraded from VERIFIED: feeder shared-auto operation between Karunamoyee and Salt Lake Sector V (Wipro / College More / SDF) is documented in commuter reports, but WB Transport/Bidhannagar Police publish no official stand-bay GPS list. Stand coordinates mirror kolkataBuses.json stops (Karunamoyee, Wipro, SDF) and exact Sector V boarding queues vary alongside Green Line Metro.",
+      "audit_note": "Feeder operation toward Sector V IT hubs confirmed in commuter guides, downgraded to PARTIALLY_VERIFIED due to bus-stop proxy coordinates and Sector V bay/fare variance."
     },
     {
-      "route_id": "auto_newtown_sector_v",
+      "route_id": "auto_ultadanga_sector_v_direct",
       "mode": "auto",
-      "route_name": "New Town – Sector V Shared Auto / E-Shuttle",
-      "operator": "New Town Shared Auto / E-Shuttle",
+      "route_name": "Ultadanga – Karunamoyee – College More (Sector V) Shared Auto",
+      "operator": "Bidhannagar / Sector V Shared Auto Stands",
+      "origin_stop_id": "bidhannagar_station_stand",
+      "destination_stop_id": "college_more_stand",
+      "ordered_stop_ids": [
+        "bidhannagar_station_stand",
+        "pnb_salt_lake_stand",
+        "karunamoyee_stand",
+        "wipro_sector_v_stand",
+        "college_more_stand"
+      ],
+      "direction": "Bidhannagar Road (Ultadanga) ↔ College More (Sector V)",
+      "bidirectional": true,
+      "source_name": "ShareAutos.in & Bidhannagar Commuter Corridor Reports",
+      "source_url": "https://shareautos.in/",
+      "last_verified": "2026-11-29",
+      "verification_status": "PARTIALLY_VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "MEDIUM",
+      "fare_status": "estimated",
+      "fare_inr": 25,
+      "fare_min_inr": 20,
+      "fare_max_inr": 35,
+      "fare_source": "Bidhannagar–Sector V commuter reports (non-official)",
+      "fare_estimation_method": "Estimated combined multi-stage through-fare (₹20–₹35) summing Ultadanga–Karunamoyee and Karunamoyee–Sector V stage rates plus peak surcharge variance.",
+      "avg_duration_min": 20,
+      "evidence_note": "Remains PARTIALLY_VERIFIED: ShareAutos.in and commuter threads list Ultadanga–Salt Lake Sector V shared autos, primarily during office peak hours, whereas off-peak journeys commonly require changing at Karunamoyee. All stand coordinates mirror kolkataBuses.json / kolkataHubs.json intersections.",
+      "audit_note": "Direct peak-hour shared autos operate end-to-end; off-peak trips may segment at Karunamoyee stand and peak rates vary between ₹20 and ₹35."
+    },
+    {
+      "route_id": "auto_biswa_bangla_college_more",
+      "mode": "auto",
+      "route_name": "Biswa Bangla Gate – Technopolis – College More (Sector V) Auto / Shuttle",
+      "operator": "New Town / Sector V Shared Auto & E-Shuttle Union",
       "origin_stop_id": "new_town_biswa_bangla",
       "destination_stop_id": "college_more_stand",
       "ordered_stop_ids": [
         "new_town_biswa_bangla",
+        "new_town_bus_stand",
+        "technopolis_stand",
         "college_more_stand"
       ],
-      "direction": "Biswa Bangla Gate -> College More Sector V",
-      "source_name": "Kolkata One v1.1.1 Route Integrity Audit",
-      "source_url": "https://transport.wb.gov.in/",
+      "direction": "Biswa Bangla Gate (New Town) ↔ College More (Sector V)",
+      "bidirectional": true,
+      "source_name": "New Town / Sector V Commuter Transit Guides & Shuttle Operator Listings",
+      "source_url": "https://timesofindia.indiatimes.com/",
+      "last_verified": "2026-11-29",
+      "verification_status": "PARTIALLY_VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "MEDIUM",
+      "fare_status": "estimated",
+      "fare_inr": 20,
+      "fare_min_inr": 15,
+      "fare_max_inr": 25,
+      "fare_source": "New Town–Sector V segmented feeder/shuttle fare estimates (non-official)",
+      "fare_estimation_method": "Estimated distance-scaled fare range (~4.5 km MAR/Sector V link) reflecting two short feeder stages or local shuttle hops; not an official fixed RTA auto tariff.",
+      "avg_duration_min": 14,
+      "evidence_note": "Remains PARTIALLY_VERIFIED: commuter transit guides indicate single direct permitted auto routes rarely run continuously all the way from Biswa Bangla Gate through Technopolis to College More; trips along Major Arterial Road often combine segmented feeder autos, public buses, or shuttles, and stand coordinates match kolkataBuses.json / kolkataHubs.json stops.",
+      "audit_note": "Active Major Arterial Road connector via Technopolis; often involves segmented auto or shuttle legs rather than one uninterrupted auto permit."
+    },
+    {
+      "route_id": "auto_narkel_bagan_biswa_bangla",
+      "mode": "auto",
+      "route_name": "Narkel Bagan – Biswa Bangla Gate Auto / Toto Shuttle",
+      "operator": "New Town Feeder Union",
+      "origin_stop_id": "narkel_bagan_stand",
+      "destination_stop_id": "new_town_biswa_bangla",
+      "ordered_stop_ids": [
+        "narkel_bagan_stand",
+        "new_town_biswa_bangla"
+      ],
+      "direction": "Narkel Bagan ↔ Biswa Bangla Gate",
+      "bidirectional": true,
+      "source_name": "Millennium Post & New Town Action Area I Local Transit Coverage",
+      "source_url": "https://www.millenniumpost.in/",
+      "last_verified": "2026-11-29",
+      "verification_status": "PARTIALLY_VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "MEDIUM",
+      "fare_status": "estimated",
+      "fare_inr": 12,
+      "fare_min_inr": 10,
+      "fare_max_inr": 15,
+      "fare_source": "New Town Action Area I local auto/toto commuter rates (non-official)",
+      "fare_estimation_method": "Estimated minimum single-stage short-hop shared auto/toto range (₹10–₹15 for ~1.4 km Action Area I connector); actual toto fares vary by shared seat vs reserved hire.",
+      "avg_duration_min": 7,
+      "evidence_note": "Remains PARTIALLY_VERIFIED: short-hop connectivity around Narkel Bagan and Biswa Bangla Gate in Action Area I relies primarily on service-road e-rickshaws (totos) and localized feeder autos rather than gazetted main-flyover RTA auto routes; stand coordinates match kolkataBuses.json and kolkataHubs.json.",
+      "audit_note": "Short New Town Action Area I feeder hop by service-road shared auto / toto; exact stand bay pins unverified."
+    },
+    {
+      "route_id": "auto_sealdah_ultadanga",
+      "mode": "auto",
+      "route_name": "Sealdah – Phoolbagan – Kankurgachi – Ultadanga Shared Auto",
+      "operator": "Kolkata North-Central Auto Stands",
+      "origin_stop_id": "sealdah_auto_stand",
+      "destination_stop_id": "bidhannagar_station_stand",
+      "ordered_stop_ids": [
+        "sealdah_auto_stand",
+        "phoolbagan_auto_stand",
+        "kankurgachi_auto_stand",
+        "bidhannagar_station_stand"
+      ],
+      "direction": "Sealdah ↔ Phoolbagan ↔ Ultadanga",
+      "bidirectional": true,
+      "source_name": "Pothik Kolkata Transit Guide & ShareAutos.in (with Commuter Cross-Check)",
+      "source_url": "https://pothikk.vercel.app/",
+      "last_verified": "2026-11-29",
+      "verification_status": "PARTIALLY_VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "MEDIUM",
+      "fare_status": "estimated",
+      "fare_inr": 15,
+      "fare_min_inr": 10,
+      "fare_max_inr": 20,
+      "fare_source": "Pothik / ShareAutos commuter corridor listings (non-official)",
+      "fare_estimation_method": "Estimated stage-based fare range (₹10 base Sealdah–Phoolbagan hop up to ₹20 full corridor / two-stage split); not derived from a published RTA tariff sheet.",
+      "avg_duration_min": 14,
+      "evidence_note": "Downgraded from VERIFIED: while Pothik (~5.1 km) and ShareAutos.in list a Sealdah–Ultadanga route via Phoolbagan and Kankurgachi, multiple commuter/transit checks report no guaranteed single continuous auto across all hours, often splitting at Phoolbagan (Sealdah–Phoolbagan + Phoolbagan/Kankurgachi–Ultadanga). Stand coordinates mirror Sealdah hub and kolkataBuses.json stops.",
+      "audit_note": "Downgraded due to mixed continuous vs Phoolbagan-segmented operation reports and bus/hub proxy coordinates."
+    },
+    {
+      "route_id": "auto_jadavpur_tollygunge",
+      "mode": "auto",
+      "route_name": "Jadavpur 8B – Tollygunge Metro Shared Auto",
+      "operator": "South Kolkata Auto Stands",
+      "origin_stop_id": "jadavpur_8b_stand",
+      "destination_stop_id": "tollygunge_metro_stand",
+      "ordered_stop_ids": [
+        "jadavpur_8b_stand",
+        "tollygunge_phari_stand",
+        "tollygunge_metro_stand"
+      ],
+      "direction": "Jadavpur 8B ↔ Tollygunge Metro",
+      "bidirectional": true,
+      "source_name": "Times of India South Kolkata Auto Reports & ShareAutos.in",
+      "source_url": "https://shareautos.in/",
+      "last_verified": "2026-11-29",
+      "verification_status": "PARTIALLY_VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "MEDIUM",
+      "fare_status": "estimated",
+      "fare_inr": 15,
+      "fare_min_inr": 12,
+      "fare_max_inr": 25,
+      "fare_source": "South Kolkata commuter fare reports & Times of India auto fare coverage (non-official)",
+      "fare_estimation_method": "Estimated South Kolkata feeder range (₹12–₹25 covering standard short stages and recent ₹15–₹25 union adjustments reported in South Kolkata; not an official published rate).",
+      "avg_duration_min": 12,
+      "evidence_note": "Downgraded from VERIFIED: shared autos along Prince Anwar Shah Road linking Jadavpur 8B / Jadavpur P.S. with Tollygunge Phari and Tollygunge Metro are widely reported, but official RTA stand GPS pins and tariff charts are physical stand boards rather than online registries, and some services terminate or split at Tollygunge Phari (part of Taratala–Jadavpur 8B). Dataset coordinates match kolkataHubs.json / kolkataBuses.json.",
+      "audit_note": "Widely operating South Kolkata corridor, downgraded to PARTIALLY_VERIFIED because dataset pins mirror hub/bus stops and Tollygunge Phari vs Metro splits occur."
+    },
+    {
+      "route_id": "auto_jadavpur_ruby",
+      "mode": "auto",
+      "route_name": "Jadavpur 8B – Ruby Metro (EM Bypass) Shared Auto",
+      "operator": "South-East Kolkata Auto Stands",
+      "origin_stop_id": "jadavpur_8b_stand",
+      "destination_stop_id": "ruby_metro_stand",
+      "ordered_stop_ids": [
+        "jadavpur_8b_stand",
+        "ruby_metro_stand"
+      ],
+      "direction": "Jadavpur 8B ↔ Ruby (Hemanta Mukhopadhyay Metro)",
+      "bidirectional": true,
+      "source_name": "South Kolkata Commuter Stand Reports & ShareAutos.in",
+      "source_url": "https://shareautos.in/",
+      "last_verified": "2026-11-29",
+      "verification_status": "PARTIALLY_VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "MEDIUM",
+      "fare_status": "estimated",
+      "fare_inr": 18,
+      "fare_min_inr": 15,
+      "fare_max_inr": 25,
+      "fare_source": "Jadavpur–EM Bypass commuter fare reports (non-official)",
+      "fare_estimation_method": "Estimated medium-connector fare range (₹15–₹25 across ~3.7 km Jadavpur–Avishikta–Ruby stretch based on South Kolkata auto union rates; not official).",
+      "avg_duration_min": 15,
+      "evidence_note": "Downgraded from VERIFIED: commuter sources establish shared autos toward Ruby More typically cluster around Jadavpur Police Station / nearby lanes via Avishikta rather than directly inside the Jadavpur 8B bus stand bay; Avishikta intermediate stop is absent and dataset endpoints match kolkataHubs.json (jadavpur_8b) and kolkataBuses.json (ruby).",
+      "audit_note": "Downgraded because Ruby-bound autos typically board near Jadavpur Police Station via Avishikta rather than Jadavpur 8B bay."
+    },
+    {
+      "route_id": "auto_gariahat_park_circus",
+      "mode": "auto",
+      "route_name": "Gariahat – Ballygunge Station – Park Circus Shared Auto",
+      "operator": "Kolkata South-Central Auto Stands",
+      "origin_stop_id": "gariahat_stand",
+      "destination_stop_id": "park_circus_stand",
+      "ordered_stop_ids": [
+        "gariahat_stand",
+        "ballygunge_station_stand",
+        "park_circus_stand"
+      ],
+      "direction": "Gariahat ↔ Ballygunge ↔ Park Circus 7-Point",
+      "bidirectional": true,
+      "source_name": "Pothik Kolkata Shared-Auto Guide (Park Circus – Gariahat)",
+      "source_url": "https://pothikk.vercel.app/",
+      "last_verified": "2026-11-29",
+      "verification_status": "PARTIALLY_VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "MEDIUM",
+      "fare_status": "estimated",
+      "fare_inr": 15,
+      "fare_min_inr": 10,
+      "fare_max_inr": 18,
+      "fare_source": "Pothik Park Circus–Gariahat listing & South-Central commuter estimates (non-official)",
+      "fare_estimation_method": "Estimated point-to-point range anchored to Pothik's ₹10–₹15 listing for the ~3.3 km corridor with upper ₹18 allowance for union revisions; not official.",
+      "avg_duration_min": 12,
+      "evidence_note": "Downgraded from VERIFIED: Pothik confirms direct Park Circus (7-Point) <-> Gariahat shared autos (~3.3 km) operate via Ballygunge Phari, whereas this dataset's intermediate node (ballygunge_station_stand) uses Ekdalia/Ballygunge Railway Station bus stop coordinates (~450 m away) and all three pins copy kolkataBuses.json intersections.",
+      "audit_note": "Downgraded because actual Park Circus–Gariahat autos pass Ballygunge Phari rather than Ballygunge Railway Station stand."
+    },
+    {
+      "route_id": "auto_gariahat_kalighat",
+      "mode": "auto",
+      "route_name": "Gariahat – Rashbehari – Kalighat Metro Shared Auto",
+      "operator": "South Kolkata Auto Stands",
+      "origin_stop_id": "gariahat_stand",
+      "destination_stop_id": "kalighat_metro_stand",
+      "ordered_stop_ids": [
+        "gariahat_stand",
+        "deshapriya_park_stand",
+        "kalighat_metro_stand"
+      ],
+      "direction": "Gariahat ↔ Kalighat Metro",
+      "bidirectional": true,
+      "source_name": "Times of India South Kolkata Fare Reports & ShareAutos.in",
+      "source_url": "https://shareautos.in/",
+      "last_verified": "2026-11-29",
+      "verification_status": "PARTIALLY_VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "MEDIUM",
+      "fare_status": "estimated",
+      "fare_inr": 15,
+      "fare_min_inr": 12,
+      "fare_max_inr": 20,
+      "fare_source": "Times of India Rashbehari/Gariahat auto fare coverage (non-official)",
+      "fare_estimation_method": "Estimated Rashbehari Avenue corridor range (₹12–₹20 for Gariahat–Rashbehari–Kalighat stages per TOI local reporting; not an official RTA tariff card).",
+      "avg_duration_min": 9,
+      "evidence_note": "Downgraded from VERIFIED: Rashbehari Avenue shared autos connect Gariahat toward Rashbehari / Kalighat / Hazra / Tollygunge on longer or segmented alignments (e.g., Alipore–Kalighat Bridge–Rashbehari–Gariahat or Gariahat–Tollygunge via Rashbehari) rather than a confirmed standalone Gariahat–Kalighat Metro loop; kalighat_metro_stand also uses Rashbehari bus stop coordinates in kolkataBuses.json.",
+      "audit_note": "Downgraded due to Rashbehari segmentation/longer-route alignment and bus-stop proxy coordinates."
+    },
+    {
+      "route_id": "auto_ruby_chingrighata_beleghata",
+      "mode": "auto",
+      "route_name": "Ruby – Chingrighata – Beleghata Connector Auto",
+      "operator": "EM Bypass Auto Stands",
+      "origin_stop_id": "ruby_metro_stand",
+      "destination_stop_id": "beleghata_stand",
+      "ordered_stop_ids": [
+        "ruby_metro_stand",
+        "chingrighata_stand",
+        "beleghata_stand"
+      ],
+      "direction": "Ruby ↔ Chingrighata ↔ Beleghata",
+      "bidirectional": true,
+      "source_name": "EM Bypass Commuter Transit Cross-Check & kolkataBuses Intersection Nodes",
+      "source_url": "https://kolkatatrafficpolice.gov.in/",
+      "last_verified": "2026-11-29",
+      "verification_status": "PARTIALLY_VERIFIED",
+      "service_status": "ACTIVE",
+      "confidence": "MEDIUM",
+      "fare_status": "estimated",
+      "fare_inr": 20,
+      "fare_min_inr": 15,
+      "fare_max_inr": 25,
+      "fare_source": "EM Bypass segmented shared-auto stage approximation (non-official)",
+      "fare_estimation_method": "Estimated cumulative fare (₹15–₹25) assuming two short EM Bypass segments around Chingrighata (~5.5 km total); continuous single-auto fare unconfirmed.",
+      "avg_duration_min": 16,
+      "evidence_note": "Remains PARTIALLY_VERIFIED: independent search indicates no confirmed single continuous shared-auto route running end-to-end from Ruby through Chingrighata to Beleghata; commuters typically use segmented Bypass hops, EM Bypass buses, or the Orange Line Metro (Hemanta Mukhopadhyay–Ritwik Ghatak–Beleghata). Stand coordinates mirror kolkataBuses.json.",
+      "audit_note": "Bypass stand sequence may segment at Chingrighata; surfaced honestly as Partially Verified fallback."
+    },
+    {
+      "route_id": "auto_airport_chinar_park_unverified",
+      "mode": "auto",
+      "route_name": "Chinar Park – Airport VIP Edge (Uncertain)",
+      "operator": "Outer VIP Auto Stands",
+      "origin_stop_id": "chinar_park_missing",
+      "destination_stop_id": "airport_missing",
+      "ordered_stop_ids": [
+        "chinar_park_missing",
+        "airport_missing"
+      ],
+      "direction": "Chinar Park -> Airport Gate",
+      "bidirectional": false,
+      "source_name": "Kolkata One Route Integrity & Airport Access Audit",
+      "source_url": "https://kolkatatrafficpolice.gov.in/",
       "last_verified": "2026-11-29",
       "verification_status": "UNVERIFIED",
       "service_status": "UNVERIFIED",
       "confidence": "LOW",
-      "fare_inr": 20,
-      "avg_duration_min": 16,
-      "audit_note": "Lacks verified official RTA stand coordinates and stop sequence; excluded from active recommendations."
+      "fare_status": "unavailable",
+      "fare_inr": null,
+      "fare_source": "Not available — route unverified / non-standard direct operation",
+      "fare_estimation_method": "None; no reliable shared-auto fare can be estimated because continuous direct shared-auto boarding at Airport Gate is unverified.",
+      "avg_duration_min": 15,
+      "evidence_note": "Retained as UNVERIFIED and excluded from routing recommendations: direct shared-auto service from Chinar Park right up to NSCBI Airport terminal is restricted/unconfirmed due to airport gate rules and VIP Road traffic/metro diversions; commuters split near Haldiram/Kaikhali or take buses/cabs, and stand coordinates are unverified.",
+      "audit_note": "Retained as UNVERIFIED because shared-auto boarding restrictions near Airport No. 1 Gate and stand coordinates lack confirmation; excluded from recommendations."
     }
   ]
 }

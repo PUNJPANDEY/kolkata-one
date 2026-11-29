@@ -109,14 +109,19 @@ export interface AutoCorridorEntry {
   destination_stop_id: string;
   ordered_stop_ids: string[];
   direction: string;
+  bidirectional?: boolean;
   source_name: string;
   source_url: string;
   last_verified: string;
   verification_status: string;
   service_status: string;
   confidence: string;
-  fare_inr?: number;
+  fare_status?: string;
+  fare_inr?: number | null;
+  fare_min_inr?: number;
+  fare_max_inr?: number;
   avg_duration_min?: number;
+  audit_note?: string;
 }
 
 export interface AutosDatasetShape {
@@ -418,8 +423,93 @@ function makeWalkLeg(
   };
 }
 
+function isAutoCorridorUsable(
+  rt: { verification_status?: string; service_status?: string; ordered_stop_ids?: string[] },
+  allowPartiallyVerified = true
+): boolean {
+  const verif = rt.verification_status;
+  const okVerif = allowPartiallyVerified
+    ? verif === 'VERIFIED' || verif === 'PARTIALLY_VERIFIED'
+    : verif === 'VERIFIED';
+  return okVerif && rt.service_status === 'ACTIVE' && Array.isArray(rt.ordered_stop_ids) && rt.ordered_stop_ids.length >= 2;
+}
+
+function buildAutoLegFare(
+  corr: AutoCorridorEntry,
+  segDistKm: number,
+  totalCorrDistKm: number
+): FareDetails {
+  const fareStatus = (corr.fare_status || '').toLowerCase();
+  const isPartial = corr.verification_status === 'PARTIALLY_VERIFIED';
+  const availTag = isPartial ? 'Partially verified corridor' : 'Confirmed operating corridor';
+
+  if (fareStatus === 'unavailable') {
+    return {
+      fare_type: 'unavailable',
+      pricing_source: 'Shared Auto Stand Confirmed • Fare Unavailable',
+      fare_conditions: `${availTag}; exact union fare is currently unavailable.`,
+      last_updated: DATA_VERIFIED_DATE,
+    };
+  }
+
+  if ((fareStatus === 'official' || fareStatus === 'documented') && typeof corr.fare_inr === 'number') {
+    return {
+      amount_inr: corr.fare_inr,
+      fare_min_inr: corr.fare_inr,
+      fare_max_inr: corr.fare_inr,
+      fare_type: 'official',
+      pricing_source: `Documented Shared Auto Tariff (${corr.source_name || 'RTA'})`,
+      fare_conditions: `${availTag}; documented per-seat rate.`,
+      last_updated: DATA_VERIFIED_DATE,
+    };
+  }
+
+  const ratio =
+    totalCorrDistKm > 0 ? Math.min(1, Math.max(0.35, segDistKm / Math.max(0.5, totalCorrDistKm))) : 1;
+
+  if (typeof corr.fare_min_inr === 'number' && typeof corr.fare_max_inr === 'number') {
+    const scale = ratio < 0.72 ? 0.55 + 0.45 * ratio : 1;
+    const mn = ratio < 0.72 ? Math.max(10, Math.round(corr.fare_min_inr * scale)) : corr.fare_min_inr;
+    const mx = ratio < 0.72 ? Math.max(mn + 3, Math.round(corr.fare_max_inr * scale)) : corr.fare_max_inr;
+    return {
+      amount_inr: Math.round((mn + mx) / 2),
+      fare_min_inr: mn,
+      fare_max_inr: mx,
+      fare_type: 'estimated',
+      pricing_source: `Shared Auto Stand Range (Est. • ${availTag})`,
+      fare_conditions:
+        corr.audit_note ||
+        `${availTag}; typical shared per-seat rate ₹${mn}–₹${mx}, not officially fixed.`,
+      last_updated: DATA_VERIFIED_DATE,
+    };
+  }
+
+  if (typeof corr.fare_inr === 'number') {
+    const scale = ratio < 0.72 ? 0.55 + 0.45 * ratio : 1;
+    const amt = ratio < 0.72 ? Math.max(10, Math.round(corr.fare_inr * scale)) : corr.fare_inr;
+    const mn = Math.max(10, amt - 3);
+    const mx = amt + 5;
+    return {
+      amount_inr: amt,
+      fare_min_inr: mn,
+      fare_max_inr: mx,
+      fare_type: 'estimated',
+      pricing_source: `Shared Auto Commuter Estimate (${availTag})`,
+      fare_conditions: `${availTag}; approximate range ₹${mn}–₹${mx}, varies by stage and demand.`,
+      last_updated: DATA_VERIFIED_DATE,
+    };
+  }
+
+  const base = buildLegFareDetails('auto', segDistKm);
+  base.fare_conditions = `${availTag}; distance-estimated local range, confirm rate at stand.`;
+  return base;
+}
+
 function rollupJourneyFareDetails(legs: TransitLeg[]): FareDetails {
-  const paid = legs.filter((lg) => (lg.fare_inr || 0) > 0);
+  const nonWalk = legs.filter((lg) => lg.mode !== 'walking');
+  const paid = nonWalk.filter(
+    (lg) => (lg.fare_inr || 0) > 0 || lg.fare_details?.fare_type === 'unavailable'
+  );
   if (paid.length === 0) {
     return {
       amount_inr: 0,
@@ -452,12 +542,13 @@ function rollupJourneyFareDetails(legs: TransitLeg[]): FareDetails {
   const parts = paid.map((lg) => {
     const label = lg.route_number || lg.line_name.split('(')[0].trim();
     const ft = lg.fare_details?.fare_type || 'est';
+    if (ft === 'unavailable') return `${label}: Fare unavailable`;
     return `${label}: ₹${Math.round(lg.fare_inr)} (${ft})`;
   });
   return {
-    amount_inr: Math.round(totalAmt * 10) / 10,
-    fare_min_inr: Math.round(totalMin * 10) / 10,
-    fare_max_inr: Math.round(totalMax * 10) / 10,
+    amount_inr: topType === 'unavailable' ? 0 : Math.round(totalAmt * 10) / 10,
+    fare_min_inr: topType === 'unavailable' ? 0 : Math.round(totalMin * 10) / 10,
+    fare_max_inr: topType === 'unavailable' ? 0 : Math.round(totalMax * 10) / 10,
     fare_type: topType,
     pricing_source: sources.slice(0, 2).join(' + '),
     fare_conditions: parts.join(' • '),
@@ -2113,27 +2204,113 @@ function toLocationItem(point: PlacePoint, feeders: SurroundingStop[]): Location
   };
 }
 
+function isValidAutoStand(st: AutoStandEntry | undefined): st is AutoStandEntry {
+  return Boolean(
+    st &&
+      typeof st.lat === 'number' &&
+      Number.isFinite(st.lat) &&
+      typeof st.lng === 'number' &&
+      Number.isFinite(st.lng) &&
+      st.lat >= -90 &&
+      st.lat <= 90 &&
+      st.lng >= -180 &&
+      st.lng <= 180
+  );
+}
+
+function buildAutoSegmentLeg(
+  corr: AutoCorridorEntry,
+  segIds: string[],
+  stands: Record<string, AutoStandEntry>,
+  legSuffix = '',
+  totalCorrDistM?: number
+): TransitLeg | null {
+  if (segIds.length < 2 || segIds.some((sid) => !isValidAutoStand(stands[sid]))) {
+    return null;
+  }
+  const sOrig = stands[segIds[0]];
+  const sDest = stands[segIds[segIds.length - 1]];
+  let segDistM = 0;
+  for (let k = 0; k < segIds.length - 1; k++) {
+    const sa = stands[segIds[k]];
+    const sb = stands[segIds[k + 1]];
+    segDistM += Math.round(haversineMetersCoords(sa.lat, sa.lng, sb.lat, sb.lng) * 1.18);
+  }
+  segDistM = Math.max(400, segDistM);
+  const corrTotalKm = totalCorrDistM ? totalCorrDistM / 1000 : segDistM / 1000;
+  const durMin = Math.max(5, Math.round((segDistM / 1000 / 18) * 60 + 3));
+  const aFare = buildAutoLegFare(corr, segDistM / 1000, corrTotalKm);
+  const isPartial = corr.verification_status === 'PARTIALLY_VERIFIED';
+
+  return {
+    leg_id: `auto_${corr.route_id}${legSuffix}`,
+    mode: 'auto',
+    line_name: corr.route_name,
+    route_number: corr.route_id,
+    direction: corr.direction || `${sOrig.name} → ${sDest.name}`,
+    stop_count: segIds.length - 1,
+    operator: corr.operator || 'Kolkata Shared Auto Union',
+    service_category: isPartial ? 'Partially Verified Corridor' : 'Confirmed Shared Auto Stand',
+    from_stop: sOrig.name,
+    to_stop: sDest.name,
+    from_coordinates: { lat: sOrig.lat, lng: sOrig.lng },
+    to_coordinates: { lat: sDest.lat, lng: sDest.lng },
+    duration_minutes: durMin,
+    fare_inr: typeof aFare.amount_inr === 'number' ? aFare.amount_inr : 0,
+    fare_details: aFare,
+    walking_meters: 0,
+    distance_meters: segDistM,
+    instructions: `Board shared auto (${corr.route_name}) at ${sOrig.name} and alight at ${sDest.name}.`,
+    intermediate_stops: segIds.slice(1, -1).map((sid) => stands[sid].name),
+    schedule_frequency_min: 5,
+    crowd_status: 'Moderate',
+    status_label: aFare.fare_type === 'official' ? 'VERIFIED' : 'ESTIMATED',
+    geometry: segIds.map((sid) => [stands[sid].lat, stands[sid].lng] as [number, number]),
+  };
+}
+
 export function matchVerifiedAutoCorridors(
   origin: PlacePoint,
   dest: PlacePoint,
   autoDatasetOverride?: AutosDatasetShape,
-  maxStandWalkM = 400
+  maxStandWalkM = 750,
+  allowPartiallyVerified = true
 ): RawCandidate[] {
   const ds = autoDatasetOverride ?? AUTOS_DATA;
   const stands = ds.stands || {};
   const corridors = ds.corridors || [];
   const results: RawCandidate[] = [];
+  const directM = haversineMetersCoords(
+    origin.coordinates.lat,
+    origin.coordinates.lng,
+    dest.coordinates.lat,
+    dest.coordinates.lng
+  );
 
+  const dirEntries: Array<{ corr: AutoCorridorEntry; stopIds: string[]; totM: number }> = [];
   for (const corr of corridors) {
-    if (!isRouteVerifiedAndActive(corr)) continue;
-    const stopIds = corr.ordered_stop_ids || [];
-    if (stopIds.length < 2) continue;
+    if (!isAutoCorridorUsable(corr, allowPartiallyVerified)) continue;
+    const rawIds = corr.ordered_stop_ids || [];
+    if (rawIds.length < 2 || rawIds.some((sid) => !isValidAutoStand(stands[sid]))) continue;
+    let totM = 0;
+    for (let k = 0; k < rawIds.length - 1; k++) {
+      totM += Math.round(
+        haversineMetersCoords(stands[rawIds[k]].lat, stands[rawIds[k]].lng, stands[rawIds[k + 1]].lat, stands[rawIds[k + 1]].lng) *
+          1.18
+      );
+    }
+    dirEntries.push({ corr, stopIds: rawIds, totM });
+    if (corr.bidirectional === true) {
+      dirEntries.push({ corr, stopIds: [...rawIds].reverse(), totM });
+    }
+  }
 
+  const seenPairs = new Set<string>();
+  for (const { corr, stopIds, totM } of dirEntries) {
     const oHits: [number, number][] = [];
     const dHits: [number, number][] = [];
     stopIds.forEach((sid, idx) => {
       const st = stands[sid];
-      if (!st) return;
       const dmO = Math.round(haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, st.lat, st.lng));
       const dmD = Math.round(haversineMetersCoords(dest.coordinates.lat, dest.coordinates.lng, st.lat, st.lng));
       if (dmO <= maxStandWalkM) oHits.push([idx, dmO]);
@@ -2157,85 +2334,256 @@ export function matchVerifiedAutoCorridors(
 
     const [i, j, wo, wd] = bestPair;
     const segIds = stopIds.slice(i, j + 1);
-    if (segIds.some((sid) => !stands[sid])) continue;
     const sOrig = stands[segIds[0]];
     const sDest = stands[segIds[segIds.length - 1]];
-    let segDistM = 0;
-    for (let k = 0; k < segIds.length - 1; k++) {
-      const sa = stands[segIds[k]];
-      const sb = stands[segIds[k + 1]];
-      segDistM += Math.round(haversineMetersCoords(sa.lat, sa.lng, sb.lat, sb.lng) * 1.18);
-    }
-    segDistM = Math.max(400, segDistM);
-    const durMin = Math.max(5, Math.round((segDistM / 1000 / 18) * 60 + 3));
-    const aFare = buildLegFareDetails('auto', segDistM / 1000);
-    if (corr.fare_inr) aFare.amount_inr = corr.fare_inr;
+    const pairKey = `${corr.route_id}_${sOrig.id}_${sDest.id}`;
+    if (seenPairs.has(pairKey)) continue;
+    seenPairs.add(pairKey);
+
+    const autoLeg = buildAutoSegmentLeg(corr, segIds, stands, '', totM);
+    if (!autoLeg) continue;
 
     const legs: TransitLeg[] = [];
-    if (wo > 30) {
-      legs.push(
-        makeWalkLeg(
-          0,
-          origin.name,
-          sOrig.name,
-          origin.coordinates,
-          { lat: sOrig.lat, lng: sOrig.lng },
-          wo,
-          Math.max(1, Math.round(wo / 75)),
-          `Walk ${wo}m to ${sOrig.name}.`
-        )
-      );
+    if (wo > 25) {
+      legs.push(makeWalkLeg(0, origin.name, sOrig.name, origin.coordinates, { lat: sOrig.lat, lng: sOrig.lng }, wo, Math.max(1, Math.round(wo / 75)), `Walk ${wo}m to ${sOrig.name}.`));
     }
-    legs.push({
-      leg_id: `auto_verified_${corr.route_id}`,
-      mode: 'auto',
-      line_name: corr.route_name,
-      route_number: corr.route_id,
-      direction: corr.direction,
-      stop_count: segIds.length - 1,
-      operator: corr.operator,
-      service_category: 'Verified Shared Auto Stand',
-      from_stop: sOrig.name,
-      to_stop: sDest.name,
-      from_coordinates: { lat: sOrig.lat, lng: sOrig.lng },
-      to_coordinates: { lat: sDest.lat, lng: sDest.lng },
-      duration_minutes: durMin,
-      fare_inr: aFare.amount_inr || 15,
-      fare_details: aFare,
-      walking_meters: 0,
-      distance_meters: segDistM,
-      instructions: `Board verified shared auto (${corr.route_name}) at ${sOrig.name} and alight at ${sDest.name}.`,
-      intermediate_stops: segIds.slice(1, -1).map((sid) => stands[sid].name),
-      schedule_frequency_min: 5,
-      crowd_status: 'Moderate',
-      status_label: 'ESTIMATED',
-      geometry: segIds.map((sid) => [stands[sid].lat, stands[sid].lng] as [number, number]),
-    });
-    if (wd > 30) {
-      legs.push(
-        makeWalkLeg(
-          legs.length,
-          sDest.name,
-          dest.name,
-          { lat: sDest.lat, lng: sDest.lng },
-          dest.coordinates,
-          wd,
-          Math.max(1, Math.round(wd / 75)),
-          `Walk ${wd}m from ${sDest.name} to ${dest.name}.`
-        )
-      );
+    legs.push(autoLeg);
+    if (wd > 25) {
+      legs.push(makeWalkLeg(legs.length, sDest.name, dest.name, { lat: sDest.lat, lng: sDest.lng }, dest.coordinates, wd, Math.max(1, Math.round(wd / 75)), `Walk ${wd}m from ${sDest.name} to ${dest.name}.`));
     }
-    results.push(
-      finalizeCandidate(
-        `auto_${corr.route_id}_${sOrig.id}_${sDest.id}`,
-        `Shared Auto (${corr.route_name})`,
-        'Verified Shared Auto Corridor',
-        legs,
-        false,
-        `${sOrig.name} → ${sDest.name} verified stand corridor`
-      )
+    const isPartial = corr.verification_status === 'PARTIALLY_VERIFIED';
+    const cand = finalizeCandidate(
+      `auto_${pairKey}`,
+      `Shared Auto (${corr.route_name})`,
+      isPartial ? 'Partially Verified Shared Auto' : 'Confirmed Shared Auto',
+      legs,
+      false,
+      `${sOrig.name} → ${sDest.name} • ${isPartial ? 'Partially verified' : 'Confirmed operating'}`
     );
+    cand.data_confidence = isPartial
+      ? `Partially Verified Shared Auto • ${autoLeg.fare_details?.pricing_source}`
+      : `Confirmed Operating Stand Corridor • ${autoLeg.fare_details?.pricing_source}`;
+    results.push(cand);
   }
+
+  // 1-transfer Auto+Auto connection if no confirmed direct auto serves the pair
+  const hasConfirmedDirect = results.some((r) => r.corridor_type === 'Confirmed Shared Auto');
+  if (!hasConfirmedDirect && dirEntries.length >= 2) {
+    let bestTransfer: RawCandidate | null = null;
+    let bestScore = 1e9;
+    for (const e1 of dirEntries) {
+      const oHits = e1.stopIds
+        .slice(0, -1)
+        .map((sid, idx) => [idx, Math.round(haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, stands[sid].lat, stands[sid].lng))] as [number, number])
+        .filter(([, d]) => d <= maxStandWalkM);
+      if (oHits.length === 0) continue;
+      const [i1, wo] = oHits.sort((a, b) => a[1] - b[1])[0];
+
+      for (const e2 of dirEntries) {
+        if (e1.corr.route_id === e2.corr.route_id) continue;
+        const dHits = e2.stopIds
+          .map((sid, idx) => [idx, Math.round(haversineMetersCoords(dest.coordinates.lat, dest.coordinates.lng, stands[sid].lat, stands[sid].lng))] as [number, number])
+          .filter(([idx, d]) => idx > 0 && d <= maxStandWalkM);
+        if (dHits.length === 0) continue;
+        const [j2, wd] = dHits.sort((a, b) => a[1] - b[1])[0];
+
+        for (let k1 = i1 + 1; k1 < e1.stopIds.length; k1++) {
+          const st1 = stands[e1.stopIds[k1]];
+          for (let k2 = 0; k2 < j2; k2++) {
+            const st2 = stands[e2.stopIds[k2]];
+            const xferM = Math.round(haversineMetersCoords(st1.lat, st1.lng, st2.lat, st2.lng));
+            if (xferM > 180) continue;
+            const seg1 = e1.stopIds.slice(i1, k1 + 1);
+            const seg2 = e2.stopIds.slice(k2, j2 + 1);
+            const l1 = buildAutoSegmentLeg(e1.corr, seg1, stands, '_t1', e1.totM);
+            const l2 = buildAutoSegmentLeg(e2.corr, seg2, stands, '_t2', e2.totM);
+            if (!l1 || !l2) continue;
+            const totDist = wo + (l1.distance_meters || 0) + xferM + (l2.distance_meters || 0) + wd;
+            if (totDist > directM * 1.7 + 1200) continue;
+            const score = l1.duration_minutes + l2.duration_minutes + Math.round((wo + xferM + wd) / 75);
+            if (score < bestScore) {
+              bestScore = score;
+              const tLegs: TransitLeg[] = [];
+              const sBoard = stands[seg1[0]];
+              const sAlight = stands[seg2[seg2.length - 1]];
+              if (wo > 25) tLegs.push(makeWalkLeg(0, origin.name, sBoard.name, origin.coordinates, { lat: sBoard.lat, lng: sBoard.lng }, wo, Math.max(1, Math.round(wo / 75)), `Walk ${wo}m to ${sBoard.name}.`));
+              tLegs.push(l1);
+              if (xferM > 25) tLegs.push(makeWalkLeg(tLegs.length, st1.name, st2.name, { lat: st1.lat, lng: st1.lng }, { lat: st2.lat, lng: st2.lng }, xferM, Math.max(1, Math.round(xferM / 75)), `Walk ${xferM}m to change auto at ${st2.name}.`));
+              tLegs.push(l2);
+              if (wd > 25) tLegs.push(makeWalkLeg(tLegs.length, sAlight.name, dest.name, { lat: sAlight.lat, lng: sAlight.lng }, dest.coordinates, wd, Math.max(1, Math.round(wd / 75)), `Walk ${wd}m from ${sAlight.name} to ${dest.name}.`));
+              const anyPartial = e1.corr.verification_status === 'PARTIALLY_VERIFIED' || e2.corr.verification_status === 'PARTIALLY_VERIFIED';
+              bestTransfer = finalizeCandidate(
+                `auto_xfer_${e1.corr.route_id}_${e2.corr.route_id}`,
+                `Shared Auto (${sBoard.name} → ${st1.name} → ${sAlight.name})`,
+                anyPartial ? 'Partially Verified Shared Auto Transfer' : 'Confirmed Shared Auto Transfer',
+                tLegs,
+                false,
+                `Change auto at ${st1.name} • ${anyPartial ? 'Partially verified' : 'Confirmed stands'}`
+              );
+              bestTransfer.data_confidence = anyPartial
+                ? 'Partially Verified Auto Transfer • Est. Union Range'
+                : 'Confirmed Stand Transfer • Est. Union Range';
+            }
+          }
+        }
+      }
+    }
+    if (bestTransfer) results.push(bestTransfer);
+  }
+
+  return results;
+}
+
+function buildAutoMultimodalCandidates(
+  origin: PlacePoint,
+  dest: PlacePoint,
+  metroCands: RawCandidate[],
+  busCands: RawCandidate[],
+  autoCands: RawCandidate[],
+  autoDatasetOverride?: AutosDatasetShape,
+  maxStandWalkM = 750
+): RawCandidate[] {
+  const ds = autoDatasetOverride ?? AUTOS_DATA;
+  const stands = ds.stands || {};
+  const corridors = ds.corridors || [];
+  const directM = haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, dest.coordinates.lat, dest.coordinates.lng);
+  if (directM < 1400) return [];
+
+  const usable: Array<{ corr: AutoCorridorEntry; seq: string[]; totM: number }> = [];
+  for (const corr of corridors) {
+    if (!isAutoCorridorUsable(corr, true)) continue;
+    const rawIds = corr.ordered_stop_ids || [];
+    if (rawIds.length < 2 || rawIds.some((sid) => !isValidAutoStand(stands[sid]))) continue;
+    let totM = 0;
+    for (let k = 0; k < rawIds.length - 1; k++) {
+      totM += Math.round(haversineMetersCoords(stands[rawIds[k]].lat, stands[rawIds[k]].lng, stands[rawIds[k + 1]].lat, stands[rawIds[k + 1]].lng) * 1.18);
+    }
+    usable.push({ corr, seq: rawIds, totM });
+    if (corr.bidirectional === true) usable.push({ corr, seq: [...rawIds].reverse(), totM });
+  }
+
+  const metroStations = Object.values(METRO_DATA.stations);
+  const nearestMetroDist = (c: Coordinates) =>
+    metroStations.reduce((mn, st) => Math.min(mn, haversineMetersCoords(c.lat, c.lng, st.lat, st.lng)), 1e9);
+
+  const minOrigMetro = nearestMetroDist(origin.coordinates);
+  const minDestMetro = nearestMetroDist(dest.coordinates);
+  const results: RawCandidate[] = [];
+
+  let bestAM: RawCandidate | null = null;
+  let bestScore = 1e9;
+
+  if (minOrigMetro > 550 && minDestMetro <= 1150) {
+    for (const { corr, seq, totM } of usable) {
+      for (let i = 0; i < seq.length - 1; i++) {
+        const so = stands[seq[i]];
+        const wo = Math.round(haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, so.lat, so.lng));
+        if (wo > maxStandWalkM) continue;
+        for (let j = i + 1; j < seq.length; j++) {
+          const sd = stands[seq[j]];
+          if (nearestMetroDist({ lat: sd.lat, lng: sd.lng }) > 950) continue;
+          const standPt: PlacePoint = { id: `hub_${sd.id}`, name: sd.name, coordinates: { lat: sd.lat, lng: sd.lng }, zone: 'Kolkata', source: 'verified_hub' };
+          const mOpts = buildMetroCandidates(standPt, dest);
+          if (mOpts.length === 0) continue;
+          const mBest = [...mOpts].sort((a, b) => a.total_duration_minutes - b.total_duration_minutes)[0];
+          const aLeg = buildAutoSegmentLeg(corr, seq.slice(i, j + 1), stands, '_am', totM);
+          if (!aLeg) continue;
+          const totDist = wo + (aLeg.distance_meters || 0) + (mBest.total_distance_meters || 0);
+          if (totDist > directM * 1.7 + 1600) continue;
+          const score = aLeg.duration_minutes + mBest.total_duration_minutes + Math.round(wo / 75);
+          if (score < bestScore) {
+            bestScore = score;
+            const combLegs: TransitLeg[] = [];
+            if (wo > 25) combLegs.push(makeWalkLeg(0, origin.name, so.name, origin.coordinates, { lat: so.lat, lng: so.lng }, wo, Math.max(1, Math.round(wo / 75)), `Walk ${wo}m to ${so.name}.`));
+            combLegs.push(aLeg, ...mBest.legs);
+            bestAM = finalizeCandidate(
+              `mm_auto_metro_${corr.route_id}_${so.id}_${sd.id}`,
+              `Shared Auto + Metro (via ${sd.name})`,
+              'Multimodal Auto + Metro',
+              combLegs,
+              false,
+              `${so.name} → ${sd.name} (Auto) + Metro to ${dest.name}`
+            );
+          }
+        }
+      }
+    }
+  } else if (minOrigMetro <= 1150 && minDestMetro > 550) {
+    for (const { corr, seq, totM } of usable) {
+      for (let j = 1; j < seq.length; j++) {
+        const sd = stands[seq[j]];
+        const wd = Math.round(haversineMetersCoords(dest.coordinates.lat, dest.coordinates.lng, sd.lat, sd.lng));
+        if (wd > maxStandWalkM) continue;
+        for (let i = 0; i < j; i++) {
+          const so = stands[seq[i]];
+          if (nearestMetroDist({ lat: so.lat, lng: so.lng }) > 950) continue;
+          const standPt: PlacePoint = { id: `hub_${so.id}`, name: so.name, coordinates: { lat: so.lat, lng: so.lng }, zone: 'Kolkata', source: 'verified_hub' };
+          const mOpts = buildMetroCandidates(origin, standPt);
+          if (mOpts.length === 0) continue;
+          const mBest = [...mOpts].sort((a, b) => a.total_duration_minutes - b.total_duration_minutes)[0];
+          const aLeg = buildAutoSegmentLeg(corr, seq.slice(i, j + 1), stands, '_ma', totM);
+          if (!aLeg) continue;
+          const totDist = (mBest.total_distance_meters || 0) + (aLeg.distance_meters || 0) + wd;
+          if (totDist > directM * 1.7 + 1600) continue;
+          const score = mBest.total_duration_minutes + aLeg.duration_minutes + Math.round(wd / 75);
+          if (score < bestScore) {
+            bestScore = score;
+            const combLegs: TransitLeg[] = [...mBest.legs, aLeg];
+            if (wd > 25) combLegs.push(makeWalkLeg(combLegs.length, sd.name, dest.name, { lat: sd.lat, lng: sd.lng }, dest.coordinates, wd, Math.max(1, Math.round(wd / 75)), `Walk ${wd}m from ${sd.name} to ${dest.name}.`));
+            bestAM = finalizeCandidate(
+              `mm_metro_auto_${corr.route_id}_${so.id}_${sd.id}`,
+              `Metro + Shared Auto (via ${so.name})`,
+              'Multimodal Metro + Auto',
+              combLegs,
+              false,
+              `Metro to ${so.name} + Shared Auto → ${sd.name}`
+            );
+          }
+        }
+      }
+    }
+  }
+  if (bestAM) results.push(bestAM);
+
+  if (busCands.length === 0 && autoCands.length === 0 && metroCands.length === 0 && directM >= 1800) {
+    let bestAB: RawCandidate | null = null;
+    let bestABScore = 1e9;
+    for (const { corr, seq, totM } of usable) {
+      for (let i = 0; i < seq.length - 1; i++) {
+        const so = stands[seq[i]];
+        const wo = Math.round(haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, so.lat, so.lng));
+        if (wo > maxStandWalkM) continue;
+        for (let j = i + 1; j < seq.length; j++) {
+          const sd = stands[seq[j]];
+          const standPt: PlacePoint = { id: `hub_${sd.id}`, name: sd.name, coordinates: { lat: sd.lat, lng: sd.lng }, zone: 'Kolkata', source: 'verified_hub' };
+          const bOpts = buildVerifiedBusCandidates(standPt, dest);
+          if (bOpts.length === 0) continue;
+          const bBest = [...bOpts].sort((a, b) => a.total_duration_minutes - b.total_duration_minutes)[0];
+          const aLeg = buildAutoSegmentLeg(corr, seq.slice(i, j + 1), stands, '_ab', totM);
+          if (!aLeg) continue;
+          const totDist = wo + (aLeg.distance_meters || 0) + (bBest.total_distance_meters || 0);
+          if (totDist > directM * 1.65 + 1400) continue;
+          const score = aLeg.duration_minutes + bBest.total_duration_minutes + Math.round(wo / 75);
+          if (score < bestABScore) {
+            bestABScore = score;
+            const combLegs: TransitLeg[] = [];
+            if (wo > 25) combLegs.push(makeWalkLeg(0, origin.name, so.name, origin.coordinates, { lat: so.lat, lng: so.lng }, wo, Math.max(1, Math.round(wo / 75)), `Walk ${wo}m to ${so.name}.`));
+            combLegs.push(aLeg, ...bBest.legs);
+            bestAB = finalizeCandidate(
+              `mm_auto_bus_${corr.route_id}_${so.id}_${sd.id}`,
+              `Shared Auto + Bus (via ${sd.name})`,
+              'Multimodal Auto + Bus',
+              combLegs,
+              false,
+              `${so.name} → ${sd.name} (Auto) + Bus to ${dest.name}`
+            );
+          }
+        }
+      }
+    }
+    if (bestAB) results.push(bestAB);
+  }
+
   return results;
 }
 
@@ -2266,10 +2614,17 @@ export async function computeLocalJourneyPlan(
   const metroCands = buildMetroCandidates(origin, destination);
   const busCands = buildVerifiedBusCandidates(origin, destination);
   const autoCands = matchVerifiedAutoCorridors(origin, destination);
+  const autoMultiCands = buildAutoMultimodalCandidates(
+    origin,
+    destination,
+    metroCands,
+    busCands,
+    autoCands
+  );
   const backboneCands = buildSpecialBackboneCandidates(origin, destination);
   const surfaceCands = buildDirectSurfaceFallbacks(origin, destination, busCands.length > 0);
 
-  const combined = [...metroCands, ...busCands, ...autoCands, ...backboneCands, ...surfaceCands];
+  const combined = [...metroCands, ...busCands, ...autoCands, ...autoMultiCands, ...backboneCands, ...surfaceCands];
   const deduped: RawCandidate[] = [];
   const seenSig = new Set<string>();
   for (const c of combined) {

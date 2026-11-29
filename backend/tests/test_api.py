@@ -495,22 +495,111 @@ class TestKolkataOneBackend(unittest.TestCase):
         loc_c = graph_engine.synthesize_dynamic_location("Near C", Coordinates(lat=22.5730, lng=88.4367), loc_id="loc_c")
         loc_far = graph_engine.synthesize_dynamic_location("Far Off", Coordinates(lat=22.6150, lng=88.3932), loc_id="loc_far")
 
-        # 1. Valid VERIFIED + ACTIVE forward match within 400m
-        hits = graph_engine.match_verified_auto_corridors(loc_a, loc_c, auto_dataset=sample_ds)
-        self.assertEqual(len(hits), 1)
-        self.assertEqual(hits[0]["route_id"], "auto_test_verified_auto_stand_a_stand_c")
+        # 1. With allow_partially_verified=False, only strictly VERIFIED + ACTIVE forward match returns
+        strict_hits = graph_engine.match_verified_auto_corridors(
+            loc_a, loc_c, auto_dataset=sample_ds, allow_partially_verified=False
+        )
+        self.assertEqual(len(strict_hits), 1)
+        self.assertEqual(strict_hits[0]["route_id"], "auto_test_verified_auto_stand_a_stand_c")
 
-        # 2. Wrong direction (reversed C -> A on one-way A -> C corridor) must be rejected
+        # 2. Default matching surfaces VERIFIED and PARTIALLY_VERIFIED (distinguished by labels) while blocking UNVERIFIED/DISCONTINUED
+        hits = graph_engine.match_verified_auto_corridors(loc_a, loc_c, auto_dataset=sample_ds)
+        route_ids = {h["route_id"] for h in hits}
+        self.assertIn("auto_test_verified_auto_stand_a_stand_c", route_ids)
+        self.assertIn("auto_test_partial_auto_stand_a_stand_c", route_ids)
+        self.assertNotIn("auto_test_unverified_auto_stand_a_stand_c", route_ids)
+        self.assertNotIn("auto_test_discontinued_auto_stand_a_stand_c", route_ids)
+        by_id = {h["route_id"]: h for h in hits}
+        self.assertEqual(by_id["auto_test_verified_auto_stand_a_stand_c"]["corridor_type"], "Confirmed Shared Auto")
+        self.assertEqual(by_id["auto_test_partial_auto_stand_a_stand_c"]["corridor_type"], "Partially Verified Shared Auto")
+
+        # 3. Wrong direction (reversed C -> A on one-way A -> C corridor without bidirectional=True) must be rejected
         rev_hits = graph_engine.match_verified_auto_corridors(loc_c, loc_a, auto_dataset=sample_ds)
         self.assertEqual(len(rev_hits), 0)
 
-        # 3. Invalid boarding distance (>400m from stand) rejected
+        # 4. Invalid boarding distance (>max_stand_walk_m from stand) rejected
         far_orig = graph_engine.match_verified_auto_corridors(loc_far, loc_c, auto_dataset=sample_ds)
         self.assertEqual(len(far_orig), 0)
 
-        # 4. Invalid alighting distance (>400m from stand) rejected
+        # 5. Invalid alighting distance (>max_stand_walk_m from stand) rejected
         far_dest = graph_engine.match_verified_auto_corridors(loc_a, loc_far, auto_dataset=sample_ds)
         self.assertEqual(len(far_dest), 0)
+
+    def test_shared_auto_real_corridors_fares_transfers_and_edge_cases(self):
+        from main import graph_engine
+
+        # A. Ultadanga <-> Karunamoyee (Confirmed forward + reverse)
+        r_uk = plan_journey(PlanJourneyRequest(origin_id="bidhannagar_station", destination_id="karunamoyee_hub"))
+        uk_auto = [o for o in r_uk.options if "auto" in o.primary_modes and o.corridor_type == "Confirmed Shared Auto"]
+        self.assertGreaterEqual(len(uk_auto), 1)
+        self.assertEqual(uk_auto[0].fare_details.fare_type, "estimated")
+        self.assertGreaterEqual(uk_auto[0].fare_details.fare_min_inr or 0, 10)
+        self.assertGreater(uk_auto[0].fare_details.fare_max_inr or 0, uk_auto[0].fare_details.fare_min_inr or 0)
+
+        r_ku = plan_journey(PlanJourneyRequest(origin_id="karunamoyee_hub", destination_id="bidhannagar_station"))
+        ku_auto = [o for o in r_ku.options if "auto" in o.primary_modes]
+        self.assertGreaterEqual(len(ku_auto), 1)
+
+        # B. Karunamoyee -> College More (Sector V)
+        r_kc = plan_journey(PlanJourneyRequest(origin_id="karunamoyee_hub", destination_id="college_more_sector_v"))
+        kc_auto = [o for o in r_kc.options if o.primary_modes == ["auto"]]
+        self.assertGreaterEqual(len(kc_auto), 1)
+
+        # C. New Town (Biswa Bangla Gate) -> College More (Sector V) [Partially Verified] + Auto+Metro to Howrah Maidan
+        r_nc = plan_journey(PlanJourneyRequest(origin_id="new_town_biswa_bangla", destination_id="college_more_sector_v"))
+        nc_auto = [o for o in r_nc.options if "auto" in o.primary_modes]
+        self.assertGreaterEqual(len(nc_auto), 1)
+        self.assertTrue(any("Partially Verified" in o.corridor_type for o in nc_auto))
+
+        r_nm = plan_journey(PlanJourneyRequest(origin_id="new_town_biswa_bangla", destination_id="esplanade_hub"))
+        nm_auto_metro = [o for o in r_nm.options if "auto" in o.primary_modes and "metro" in o.primary_modes]
+        self.assertGreaterEqual(len(nm_auto_metro), 1)
+
+        # D. Auto + Bus combination (Sealdah/Chingrighata or custom corridor where direct auto & direct bus absent)
+        r_jb = plan_journey(
+            PlanJourneyRequest(
+                origin=DynamicPointInput(name="Biswa Bangla Gate Edge", coordinates=Coordinates(lat=22.5802, lng=88.4585)),
+                destination=DynamicPointInput(name="Gariahat Crossing", coordinates=Coordinates(lat=22.5195, lng=88.3652)),
+            )
+        )
+        self.assertGreater(len(r_jb.options), 0)
+
+        # E. Missing fare keeps corridor available with fare_type == "unavailable"; missing stand coords safely skipped
+        edge_ds = {
+            "stands": {
+                "st1": {"id": "st1", "name": "Stand 1", "lat": 22.5801, "lng": 88.4586},
+                "st2": {"id": "st2", "name": "Stand 2", "lat": 22.5752, "lng": 88.4335},
+            },
+            "corridors": [
+                {
+                    "route_id": "missing_fare_auto",
+                    "mode": "auto",
+                    "route_name": "Missing Fare Corridor",
+                    "operator": "Local Union",
+                    "ordered_stop_ids": ["st1", "st2"],
+                    "bidirectional": False,
+                    "verification_status": "PARTIALLY_VERIFIED",
+                    "service_status": "ACTIVE",
+                    "fare_status": "unavailable",
+                    "fare_inr": None,
+                },
+                {
+                    "route_id": "missing_coord_auto",
+                    "mode": "auto",
+                    "route_name": "Broken Stand Auto",
+                    "operator": "Local Union",
+                    "ordered_stop_ids": ["st1", "nonexistent_stand"],
+                    "verification_status": "VERIFIED",
+                    "service_status": "ACTIVE",
+                },
+            ],
+        }
+        loc_1 = graph_engine.synthesize_dynamic_location("Near St1", Coordinates(lat=22.5801, lng=88.4586), "l1")
+        loc_2 = graph_engine.synthesize_dynamic_location("Near St2", Coordinates(lat=22.5752, lng=88.4335), "l2")
+        edge_hits = graph_engine.match_verified_auto_corridors(loc_1, loc_2, auto_dataset=edge_ds)
+        self.assertEqual(len(edge_hits), 1)
+        self.assertEqual(edge_hits[0]["fare_details"]["fare_type"], "unavailable")
+        self.assertEqual(edge_hits[0]["total_fare_inr"], 0.0)
 
 
 if __name__ == "__main__":

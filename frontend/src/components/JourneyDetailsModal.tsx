@@ -221,7 +221,16 @@ export const JourneyDetailsModal: React.FC<JourneyDetailsModalProps> = ({
                       <div className="text-right shrink-0">
                         <span className="text-xs font-bold">{leg.duration_minutes} min</span>
                         <div className="text-[11px] font-bold" style={{ color: 'var(--k1-amber)' }}>
-                          {leg.fare_inr > 0 ? `₹${leg.fare_inr}` : 'Free'}
+                          {leg.fare_details?.fare_type === 'unavailable'
+                            ? 'Fare Unavailable'
+                            : leg.fare_details?.fare_type === 'estimated' &&
+                              typeof leg.fare_details?.fare_min_inr === 'number' &&
+                              typeof leg.fare_details?.fare_max_inr === 'number' &&
+                              Math.round(leg.fare_details.fare_min_inr) !== Math.round(leg.fare_details.fare_max_inr)
+                            ? `₹${Math.round(leg.fare_details.fare_min_inr)}–₹${Math.round(leg.fare_details.fare_max_inr)}`
+                            : leg.fare_inr > 0
+                            ? `₹${leg.fare_inr}`
+                            : 'Free'}
                         </div>
                       </div>
                     </div>

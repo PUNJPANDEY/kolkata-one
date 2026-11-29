@@ -26,6 +26,16 @@ def is_route_verified_and_active(route: Dict[str, Any]) -> bool:
     )
 
 
+def is_auto_corridor_usable(route: Dict[str, Any], allow_partially_verified: bool = True) -> bool:
+    """Shared-auto corridors require ACTIVE status and VERIFIED (or PARTIALLY_VERIFIED when enabled) provenance."""
+    allowed_verif = ("VERIFIED", "PARTIALLY_VERIFIED") if allow_partially_verified else ("VERIFIED",)
+    return (
+        route.get("verification_status") in allowed_verif
+        and route.get("service_status") == "ACTIVE"
+        and len(route.get("ordered_stop_ids") or route.get("stop_ids") or []) >= 2
+    )
+
+
 # Index: stop_id -> list of (route_index, stop_position_index) for strictly VERIFIED + ACTIVE routes only
 STOP_TO_BUS_ROUTES: Dict[str, List[Tuple[int, int]]] = defaultdict(list)
 for _r_idx, _rt in enumerate(BUS_ROUTES):

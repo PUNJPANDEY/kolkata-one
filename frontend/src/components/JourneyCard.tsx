@@ -94,6 +94,12 @@ export const JourneyCard: React.FC<JourneyCardProps> = ({
             <span className="flex items-center gap-1">
               <Clock className="w-3 h-3" /> ≈ {journey.total_duration_minutes} min
             </span>
+            {typeof journey.total_distance_meters === 'number' && journey.total_distance_meters >= 300 && (
+              <>
+                <span>•</span>
+                <span>{(journey.total_distance_meters / 1000).toFixed(1)} km</span>
+              </>
+            )}
             <span>•</span>
             <span>
               {journey.total_transfers === 0
@@ -122,6 +128,10 @@ export const JourneyCard: React.FC<JourneyCardProps> = ({
                 : lead.mode === 'bus' && lead.route_number
                 ? `Route ${lead.route_number} (${lead.direction || 'Verified Bus'})${
                     lead.stop_count ? ` • ${lead.stop_count} stops` : ''
+                  }`
+                : lead.mode === 'auto'
+                ? `${lead.from_stop} → ${lead.to_stop}${
+                    lead.service_category?.includes('Partially') ? ' • Partially verified' : ' • Confirmed stand'
                   }`
                 : journey.summary;
             return (
