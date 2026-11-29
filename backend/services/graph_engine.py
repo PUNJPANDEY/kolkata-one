@@ -1570,7 +1570,7 @@ class MultimodalGraphEngine:
         origin_loc: Location,
         dest_loc: Location,
         auto_dataset: Optional[Dict[str, Any]] = None,
-        max_stand_walk_m: float = 750.0,
+        max_stand_walk_m: float = 950.0,
         allow_partially_verified: bool = True,
     ) -> List[Dict[str, Any]]:
         """Matches ACTIVE VERIFIED & PARTIALLY_VERIFIED shared-auto stands (direct + 1-transfer), honoring directionality."""
@@ -1615,8 +1615,14 @@ class MultimodalGraphEngine:
             best_pair: Optional[Tuple[int, int, int, int]] = None
             best_cost = 10**9
             for i, wo in o_hits:
+                s_o = stands[stop_ids[i]]
+                board_to_dest_m = haversine_coords(s_o["lat"], s_o["lng"], dest_loc.coordinates.lat, dest_loc.coordinates.lng)
+                if wo > 350 and board_to_dest_m > direct_m + 450:
+                    continue
                 for j, wd in d_hits:
                     if j <= i:
+                        continue
+                    if direct_m > 0 and (wo + wd) >= direct_m * 0.90:
                         continue
                     cost = wo + wd + (j - i) * 50
                     if cost < best_cost:
@@ -1679,7 +1685,6 @@ class MultimodalGraphEngine:
                 o_candidates = [(idx, d) for idx, d in o_candidates if d <= max_stand_walk_m]
                 if not o_candidates:
                     continue
-                i1, wo = min(o_candidates, key=lambda x: x[1])
                 for c2, seq2, tot2 in dir_entries:
                     if c1["route_id"] == c2["route_id"]:
                         continue
@@ -1690,47 +1695,53 @@ class MultimodalGraphEngine:
                     d_candidates = [(idx, d) for idx, d in d_candidates if d <= max_stand_walk_m]
                     if not d_candidates:
                         continue
-                    j2, wd = min(d_candidates, key=lambda x: x[1])
-                    for k1 in range(i1 + 1, len(seq1)):
-                        st1 = stands[seq1[k1]]
-                        for k2 in range(0, j2):
-                            st2 = stands[seq2[k2]]
-                            xfer_m = int(round(haversine_coords(st1["lat"], st1["lng"], st2["lat"], st2["lng"])))
-                            if xfer_m > 180:
-                                continue
-                            seg1 = seq1[i1 : k1 + 1]
-                            seg2 = seq2[k2 : j2 + 1]
-                            l1 = self._build_auto_segment_leg(c1, seg1, stands, "_t1", total_corr_dist_m=tot1)
-                            l2 = self._build_auto_segment_leg(c2, seg2, stands, "_t2", total_corr_dist_m=tot2)
-                            if not l1 or not l2:
-                                continue
-                            tot_dist = wo + l1["distance_meters"] + xfer_m + l2["distance_meters"] + wd
-                            if tot_dist > direct_m * 1.7 + 1200:
-                                continue
-                            score = l1["duration_minutes"] + l2["duration_minutes"] + round((wo + xfer_m + wd) / 75.0)
-                            if score < best_transfer_score:
-                                best_transfer_score = score
-                                t_legs: List[Dict[str, Any]] = []
-                                if wo > 25:
-                                    t_legs.append(_make_walk_leg(0, origin_loc.name, st1_0 := stands[seg1[0]]["name"], origin_loc.coordinates, Coordinates(lat=stands[seg1[0]]["lat"], lng=stands[seg1[0]]["lng"]), wo, max(1, round(wo / 75)), f"Walk {wo}m to {st1_0}."))
-                                t_legs.append(l1)
-                                if xfer_m > 25:
-                                    t_legs.append(_make_walk_leg(len(t_legs), st1["name"], st2["name"], Coordinates(lat=st1["lat"], lng=st1["lng"]), Coordinates(lat=st2["lat"], lng=st2["lng"]), xfer_m, max(1, round(xfer_m / 75)), f"Walk {xfer_m}m to change auto at {st2['name']}."))
-                                t_legs.append(l2)
-                                if wd > 25:
-                                    t_legs.append(_make_walk_leg(len(t_legs), stands[seg2[-1]]["name"], dest_loc.name, Coordinates(lat=stands[seg2[-1]]["lat"], lng=stands[seg2[-1]]["lng"]), dest_loc.coordinates, wd, max(1, round(wd / 75)), f"Walk {wd}m from {stands[seg2[-1]]['name']} to {dest_loc.name}."))
-                                any_partial = c1.get("verification_status") == "PARTIALLY_VERIFIED" or c2.get("verification_status") == "PARTIALLY_VERIFIED"
-                                best_transfer_cand = self._finalize_candidate(
-                                    route_id=f"auto_xfer_{c1['route_id']}_{c2['route_id']}",
-                                    title=f"Shared Auto ({stands[seg1[0]]['name']} → {st1['name']} → {stands[seg2[-1]]['name']})",
-                                    corridor_type="Partially Verified Shared Auto Transfer" if any_partial else "Confirmed Shared Auto Transfer",
-                                    legs=t_legs,
-                                    unverified=False,
-                                    summary=f"Change auto at {st1['name']} • {'Partially verified' if any_partial else 'Confirmed stands'}",
-                                )
-                                best_transfer_cand["data_confidence"] = (
-                                    "Partially Verified Auto Transfer • Est. Union Range" if any_partial else "Confirmed Stand Transfer • Est. Union Range"
-                                )
+                    for i1, wo in o_candidates:
+                        s_o = stands[seq1[i1]]
+                        if wo > 350 and haversine_coords(s_o["lat"], s_o["lng"], dest_loc.coordinates.lat, dest_loc.coordinates.lng) > direct_m + 550:
+                            continue
+                        for j2, wd in d_candidates:
+                            for k1 in range(i1 + 1, len(seq1)):
+                                st1 = stands[seq1[k1]]
+                                for k2 in range(0, j2):
+                                    st2 = stands[seq2[k2]]
+                                    xfer_m = int(round(haversine_coords(st1["lat"], st1["lng"], st2["lat"], st2["lng"])))
+                                    if xfer_m > 350:
+                                        continue
+                                    if direct_m > 0 and (wo + xfer_m + wd) >= direct_m * 0.92:
+                                        continue
+                                    seg1 = seq1[i1 : k1 + 1]
+                                    seg2 = seq2[k2 : j2 + 1]
+                                    l1 = self._build_auto_segment_leg(c1, seg1, stands, "_t1", total_corr_dist_m=tot1)
+                                    l2 = self._build_auto_segment_leg(c2, seg2, stands, "_t2", total_corr_dist_m=tot2)
+                                    if not l1 or not l2:
+                                        continue
+                                    tot_dist = wo + l1["distance_meters"] + xfer_m + l2["distance_meters"] + wd
+                                    if tot_dist > direct_m * 1.7 + 1200:
+                                        continue
+                                    score = l1["duration_minutes"] + l2["duration_minutes"] + round((wo + xfer_m + wd) / 75.0)
+                                    if score < best_transfer_score:
+                                        best_transfer_score = score
+                                        t_legs: List[Dict[str, Any]] = []
+                                        if wo > 25:
+                                            t_legs.append(_make_walk_leg(0, origin_loc.name, st1_0 := stands[seg1[0]]["name"], origin_loc.coordinates, Coordinates(lat=stands[seg1[0]]["lat"], lng=stands[seg1[0]]["lng"]), wo, max(1, round(wo / 75)), f"Walk {wo}m to {st1_0}."))
+                                        t_legs.append(l1)
+                                        if xfer_m > 25:
+                                            t_legs.append(_make_walk_leg(len(t_legs), st1["name"], st2["name"], Coordinates(lat=st1["lat"], lng=st1["lng"]), Coordinates(lat=st2["lat"], lng=st2["lng"]), xfer_m, max(1, round(xfer_m / 75)), f"Walk {xfer_m}m to change auto at {st2['name']}."))
+                                        t_legs.append(l2)
+                                        if wd > 25:
+                                            t_legs.append(_make_walk_leg(len(t_legs), stands[seg2[-1]]["name"], dest_loc.name, Coordinates(lat=stands[seg2[-1]]["lat"], lng=stands[seg2[-1]]["lng"]), dest_loc.coordinates, wd, max(1, round(wd / 75)), f"Walk {wd}m from {stands[seg2[-1]]['name']} to {dest_loc.name}."))
+                                        any_partial = c1.get("verification_status") == "PARTIALLY_VERIFIED" or c2.get("verification_status") == "PARTIALLY_VERIFIED"
+                                        best_transfer_cand = self._finalize_candidate(
+                                            route_id=f"auto_xfer_{c1['route_id']}_{c2['route_id']}",
+                                            title=f"Shared Auto ({stands[seg1[0]]['name']} → {st1['name']} → {stands[seg2[-1]]['name']})",
+                                            corridor_type="Partially Verified Shared Auto Transfer" if any_partial else "Confirmed Shared Auto Transfer",
+                                            legs=t_legs,
+                                            unverified=False,
+                                            summary=f"Change auto at {st1['name']} • {'Partially verified' if any_partial else 'Confirmed stands'}",
+                                        )
+                                        best_transfer_cand["data_confidence"] = (
+                                            "Partially Verified Auto Transfer • Est. Union Range" if any_partial else "Confirmed Stand Transfer • Est. Union Range"
+                                        )
             if best_transfer_cand:
                 results.append(best_transfer_cand)
         return results
@@ -1743,7 +1754,7 @@ class MultimodalGraphEngine:
         bus_cands: List[Dict[str, Any]],
         auto_cands: List[Dict[str, Any]],
         auto_dataset: Optional[Dict[str, Any]] = None,
-        max_stand_walk_m: float = 750.0,
+        max_stand_walk_m: float = 950.0,
     ) -> List[Dict[str, Any]]:
         """Builds practical Auto+Metro and Auto+Bus multimodal options from active auto stands."""
         ds = auto_dataset if auto_dataset is not None else AUTO_DATASET
@@ -1782,7 +1793,7 @@ class MultimodalGraphEngine:
         best_am_score = 10**9
 
         # Case A: Origin reaches Auto Stand -> Auto -> Stand near Metro -> Metro -> Destination
-        if min_orig_metro_m > 550 and min_dest_metro_m <= 1150:
+        if min_dest_metro_m <= 1200:
             for corr, seq, tot_m in usable:
                 for i, sid_o in enumerate(seq[:-1]):
                     so = stands[sid_o]
@@ -1795,7 +1806,7 @@ class MultimodalGraphEngine:
                             (haversine_coords(sd["lat"], sd["lng"], mst["lat"], mst["lng"]) for mst in _METRO_STATIONS.values()),
                             default=10**9,
                         )
-                        if d_metro_dist > 950:
+                        if d_metro_dist > 1000:
                             continue
                         stand_loc = self.synthesize_dynamic_location(sd["name"], Coordinates(lat=sd["lat"], lng=sd["lng"]), f"hub_{sd['id']}")
                         m_options = self._build_metro_candidates(stand_loc, dest_loc)
@@ -1826,7 +1837,7 @@ class MultimodalGraphEngine:
                             )
 
         # Case B: Origin -> Metro -> Metro near Auto Stand -> Auto -> Destination
-        if not best_auto_metro and min_orig_metro_m <= 1150 and min_dest_metro_m > 550:
+        if not best_auto_metro and min_orig_metro_m <= 1200:
             for corr, seq, tot_m in usable:
                 for j in range(1, len(seq)):
                     sd = stands[seq[j]]
@@ -1839,7 +1850,7 @@ class MultimodalGraphEngine:
                             (haversine_coords(so["lat"], so["lng"], mst["lat"], mst["lng"]) for mst in _METRO_STATIONS.values()),
                             default=10**9,
                         )
-                        if o_metro_dist > 950:
+                        if o_metro_dist > 1000:
                             continue
                         stand_loc = self.synthesize_dynamic_location(so["name"], Coordinates(lat=so["lat"], lng=so["lng"]), f"hub_{so['id']}")
                         m_options = self._build_metro_candidates(origin_loc, stand_loc)
@@ -1871,8 +1882,9 @@ class MultimodalGraphEngine:
         if best_auto_metro:
             results.append(best_auto_metro)
 
-        # Case C: Auto + Verified Bus when neither direct Bus nor direct Auto connects both points
-        if not bus_cands and not auto_cands and not metro_cands and direct_m >= 1800:
+        # Case C: Auto + Verified Bus when no direct verified Bus and no direct Auto connect both points
+        has_direct_bus = any(b.get("total_transfers", 0) == 0 for b in bus_cands)
+        if not has_direct_bus and not auto_cands and direct_m >= 1800:
             best_ab: Optional[Dict[str, Any]] = None
             best_ab_score = 10**9
             for corr, seq, tot_m in usable:
@@ -1987,12 +1999,16 @@ class MultimodalGraphEngine:
                 fd = best["fare_details"]
                 ft = fd.get("fare_type", "estimated")
                 fare_txt = (
-                    "Free"
-                    if best["total_fare_inr"] == 0
+                    "Fare Unavailable"
+                    if ft == "unavailable"
                     else (
-                        f"₹{int(round(fd['fare_min_inr']))}–₹{int(round(fd['fare_max_inr']))}"
-                        if ft in ("estimated", "calculated") and fd.get("fare_min_inr") and fd.get("fare_max_inr") and fd["fare_max_inr"] > fd["fare_min_inr"]
-                        else f"₹{int(round(best['total_fare_inr']))}"
+                        "Free"
+                        if best["total_fare_inr"] == 0 and all(m == "walking" for m in best["primary_modes"])
+                        else (
+                            f"₹{int(round(fd['fare_min_inr']))}–₹{int(round(fd['fare_max_inr']))}"
+                            if ft in ("estimated", "calculated") and fd.get("fare_min_inr") and fd.get("fare_max_inr") and fd["fare_max_inr"] > fd["fare_min_inr"]
+                            else f"₹{int(round(best['total_fare_inr']))}"
+                        )
                     )
                 )
                 extra_name = ""

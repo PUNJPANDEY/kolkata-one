@@ -601,6 +601,58 @@ class TestKolkataOneBackend(unittest.TestCase):
         self.assertEqual(edge_hits[0]["fare_details"]["fare_type"], "unavailable")
         self.assertEqual(edge_hits[0]["total_fare_inr"], 0.0)
 
+        # F. Unavailable fare must NEVER be labeled 'Free' or 'Lowest fare (₹0)' in scoring or feasibility
+        from services.jis_scorer import JISScoringEngine
+        paid_cand = {
+            **edge_hits[0],
+            "route_id": "paid_auto",
+            "title": "Paid Auto",
+            "total_fare_inr": 15.0,
+            "fare_details": {"fare_type": "estimated", "fare_min_inr": 12.0, "fare_max_inr": 18.0, "pricing_source": "Est."},
+        }
+        ranked, _ = JISScoringEngine.score_and_rank_journeys([edge_hits[0], paid_cand], preference="Cheapest")
+        self.assertEqual(ranked[0].route_id, "paid_auto")
+        unavail_opt = next(o for o in ranked if o.route_id == edge_hits[0]["route_id"])
+        self.assertNotIn("Lowest fare", " ".join(unavail_opt.advantages))
+        self.assertIn("Fare Unavailable", unavail_opt.recommendation_reason)
+        feas = graph_engine.evaluate_mode_feasibility(loc_1, loc_2, [edge_hits[0]])
+        auto_feas = next(m for m in feas if m.mode == "auto")
+        self.assertEqual(auto_feas.fare_display, "Fare Unavailable")
+
+    def test_shared_auto_audit_regressions(self):
+        from main import graph_engine
+
+        # 1. Non-hub residential origin ~850m from Kankurgachi stand -> Phoolbagan & reverse
+        res_k = DynamicPointInput(name="Kankurgachi Residential", coordinates=Coordinates(lat=22.5835, lng=88.3925))
+        phool = DynamicPointInput(name="Phoolbagan Metro", coordinates=Coordinates(lat=22.5726, lng=88.3910), source="verified_hub")
+        fwd = plan_journey(PlanJourneyRequest(origin=res_k, destination=phool))
+        rev = plan_journey(PlanJourneyRequest(origin=phool, destination=res_k))
+        self.assertTrue(any("auto" in o.primary_modes for o in fwd.options))
+        self.assertTrue(any("auto" in o.primary_modes for o in rev.options))
+
+        # 2. Sealdah -> Karunamoyee surfaces both Auto+Metro and Auto+Auto Transfer
+        sk = plan_journey(PlanJourneyRequest(origin_id="sealdah_station", destination_id="karunamoyee_hub"))
+        self.assertTrue(any(o.corridor_type == "Multimodal Auto + Metro" for o in sk.options))
+        self.assertTrue(any("Transfer" in o.corridor_type and "auto" in o.primary_modes for o in sk.options))
+
+        # 3. Auto-to-auto transfer with 250m interchange walk succeeds (previously blocked at 180m)
+        xfer_ds = {
+            "stands": {
+                "a1": {"id": "a1", "name": "Stand A1", "lat": 22.5800, "lng": 88.3900},
+                "a2": {"id": "a2", "name": "Stand A2", "lat": 22.5800, "lng": 88.4050},
+                "b1": {"id": "b1", "name": "Stand B1", "lat": 22.5822, "lng": 88.4050},  # ~245m from a2
+                "b2": {"id": "b2", "name": "Stand B2", "lat": 22.5822, "lng": 88.4250},
+            },
+            "corridors": [
+                {"route_id": "r1", "mode": "auto", "route_name": "R1", "ordered_stop_ids": ["a1", "a2"], "verification_status": "VERIFIED", "service_status": "ACTIVE", "fare_min_inr": 10, "fare_max_inr": 15},
+                {"route_id": "r2", "mode": "auto", "route_name": "R2", "ordered_stop_ids": ["b1", "b2"], "verification_status": "VERIFIED", "service_status": "ACTIVE", "fare_min_inr": 10, "fare_max_inr": 15},
+            ],
+        }
+        la = graph_engine.synthesize_dynamic_location("Orig", Coordinates(lat=22.5800, lng=88.3900), "la")
+        lb = graph_engine.synthesize_dynamic_location("Dest", Coordinates(lat=22.5822, lng=88.4250), "lb")
+        xhits = graph_engine.match_verified_auto_corridors(la, lb, auto_dataset=xfer_ds)
+        self.assertTrue(any(len([lg for lg in h["legs"] if lg["mode"] == "auto"]) == 2 for h in xhits))
+
 
 if __name__ == "__main__":
     unittest.main()
