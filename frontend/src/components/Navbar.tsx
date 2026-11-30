@@ -66,6 +66,9 @@ export const Navbar: React.FC<NavbarProps> = ({
       style={{
         backgroundColor: 'var(--k1-bg-header)',
         borderColor: 'var(--k1-border)',
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingLeft: 'env(safe-area-inset-left, 0px)',
+        paddingRight: 'env(safe-area-inset-right, 0px)',
       }}
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-[76px] flex items-center justify-between gap-2 sm:gap-3">

@@ -74,6 +74,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           backgroundColor: 'var(--k1-bg-overlay)',
           borderColor: 'var(--k1-border-strong)',
           color: 'var(--k1-text-primary)',
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
         <div

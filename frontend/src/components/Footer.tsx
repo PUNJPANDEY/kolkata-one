@@ -71,6 +71,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
       style={{
         backgroundColor: 'var(--k1-bg-glass)',
         borderColor: 'var(--k1-border)',
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
       }}
     >
       {/* Subtle complementary heritage emerald -> golden marigold accent hairline */}

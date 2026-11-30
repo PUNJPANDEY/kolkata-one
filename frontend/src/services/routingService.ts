@@ -3,6 +3,7 @@
  * Verified Bus Route/Stop Matcher, Mode Feasibility, & JIS Scorer (Client + Netlify Parity).
  * TEAM AKYA | ONE CITY. CONNECTED MOVEMENT.
  */
+import { Capacitor } from '@capacitor/core';
 import kolkataHubsRaw from '../data/kolkataHubs.json';
 import networkRaw from '../data/transitNetwork.json';
 import metroRaw from '../data/kolkataMetro.json';
@@ -2744,7 +2745,7 @@ export async function planDynamicJourney(
   const API_BASE =
     (typeof import.meta !== 'undefined' &&
       (import.meta as { env?: Record<string, string> }).env?.VITE_API_URL) ||
-    '/api';
+    (Capacitor.isNativePlatform() ? 'https://kolkata-one.netlify.app/api' : '/api');
 
   const bodyPayload = {
     origin: {

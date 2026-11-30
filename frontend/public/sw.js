@@ -4,12 +4,23 @@
 // 2. Cache-First ONLY for immutable hashed Vite /assets/* files.
 // 3. Strictly Network-Only (never cached) for /api/*, OSM map tiles, Photon/Nominatim geocoders, and GitHub API.
 
-const CACHE_NAME = 'kolkata-one-shell-v1.1.2';
+const CACHE_NAME = 'kolkata-one-shell-v1.1.3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(['/manifest.webmanifest', '/assets/kolkata-one-logo.png']).catch(() => undefined)
+      cache
+        .addAll([
+          '/',
+          '/index.html',
+          '/manifest.webmanifest',
+          '/release-manifest.json',
+          '/assets/kolkata-one-logo.png',
+          '/assets/pwa/apple-touch-icon.png',
+          '/assets/pwa/icon-192.png',
+          '/assets/pwa/icon-512.png',
+        ])
+        .catch(() => undefined)
     )
   );
   self.skipWaiting();

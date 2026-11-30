@@ -280,6 +280,7 @@ export function App() {
             backgroundColor: 'var(--k1-bg-overlay)',
             borderColor: 'var(--k1-emerald)',
             color: 'var(--k1-text-primary)',
+            bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
           }}
         >
           <span className="font-bold">

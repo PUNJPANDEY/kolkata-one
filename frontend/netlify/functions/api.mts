@@ -69,12 +69,21 @@ export default async (req: Request): Promise<Response> => {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   };
 
+  const json = (data: unknown, init?: ResponseInit) =>
+    Response.json(data, {
+      ...init,
+      headers: {
+        ...corsHeaders,
+        ...(init?.headers || {}),
+      },
+    });
+
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
 
   if (req.method === 'GET' && path === '/api/health') {
-    return Response.json({
+    return json({
       status: 'healthy',
       service: 'KOLKATA ONE Transit Intelligence Platform',
       team: 'AKYA',
@@ -90,25 +99,25 @@ export default async (req: Request): Promise<Response> => {
     const list = zone
       ? VERIFIED_KOLKATA_HUBS.filter((l) => l.zone.toLowerCase() === zone.toLowerCase())
       : VERIFIED_KOLKATA_HUBS;
-    return Response.json(list);
+    return json(list);
   }
 
   if (req.method === 'GET' && path === '/api/locations/search') {
     const q = url.searchParams.get('q') || '';
-    return Response.json(searchHubs(q));
+    return json(searchHubs(q));
   }
 
   if (req.method === 'GET' && path.startsWith('/api/locations/')) {
     const locId = decodeURIComponent(path.slice('/api/locations/'.length));
     const found = VERIFIED_KOLKATA_HUBS.find((l) => l.id === locId);
     if (!found) {
-      return Response.json({ detail: `Location '${locId}' not found.` }, { status: 404 });
+      return json({ detail: `Location '${locId}' not found.` }, { status: 404 });
     }
-    return Response.json(found);
+    return json(found);
   }
 
   if (req.method === 'GET' && path === '/api/mobility-insights') {
-    return Response.json(FALLBACK_INSIGHTS);
+    return json(FALLBACK_INSIGHTS);
   }
 
   if (req.method === 'GET' && path === '/api/releases/latest') {
@@ -181,14 +190,14 @@ export default async (req: Request): Promise<Response> => {
     try {
       body = await req.json();
     } catch {
-      return Response.json({ detail: 'Invalid JSON request body.' }, { status: 400 });
+      return json({ detail: 'Invalid JSON request body.' }, { status: 400 });
     }
 
     const origin = resolvePlacePoint(body.origin, body.origin_id);
     const destination = resolvePlacePoint(body.destination, body.destination_id);
 
     if (!origin || !destination) {
-      return Response.json(
+      return json(
         { detail: 'Origin and destination locations or coordinates must be provided.' },
         { status: 400 }
       );
@@ -198,7 +207,7 @@ export default async (req: Request): Promise<Response> => {
       !isWithinKolkataBounds(origin.coordinates) ||
       !isWithinKolkataBounds(destination.coordinates)
     ) {
-      return Response.json(
+      return json(
         {
           detail:
             'Kolkata One serves Kolkata & Howrah metropolitan area only. Selected coordinates are outside the Kolkata service area.',
@@ -211,7 +220,7 @@ export default async (req: Request): Promise<Response> => {
       origin.id === destination.id ||
       haversineMeters(origin.coordinates, destination.coordinates) < 40
     ) {
-      return Response.json(
+      return json(
         { detail: 'Origin and Destination are identical or less than 40 meters apart.' },
         { status: 400 }
       );
@@ -224,15 +233,15 @@ export default async (req: Request): Promise<Response> => {
         body.preference || 'Best Overall',
         body.allowed_modes
       );
-      return Response.json(plan);
+      return json(plan);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unable to plan journey.';
       const status = message.includes("Can't go") ? 404 : 500;
-      return Response.json({ detail: message }, { status });
+      return json({ detail: message }, { status });
     }
   }
 
-  return Response.json({ detail: `Unsupported endpoint: ${req.method} ${path}` }, { status: 404 });
+  return json({ detail: `Unsupported endpoint: ${req.method} ${path}` }, { status: 404 });
 };
 
 export const config = {

@@ -1,7 +1,13 @@
+import { Capacitor } from '@capacitor/core';
 import { LocationItem, MobilityInsightsResponse } from '../types';
 import { VERIFIED_KOLKATA_HUBS } from './locationService';
 
-const API_BASE = '/api';
+const PRODUCTION_API_BASE = 'https://kolkata-one.netlify.app/api';
+
+const API_BASE =
+  (typeof import.meta !== 'undefined' &&
+    (import.meta as { env?: Record<string, string> }).env?.VITE_API_URL) ||
+  (Capacitor.isNativePlatform() ? PRODUCTION_API_BASE : '/api');
 
 export const FALLBACK_LOCATIONS: LocationItem[] = VERIFIED_KOLKATA_HUBS;
 

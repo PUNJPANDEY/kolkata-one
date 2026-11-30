@@ -168,6 +168,7 @@ export const FloatingNavigationHUD: React.FC<FloatingNavigationHUDProps> = ({
         backgroundColor: 'var(--k1-bg-overlay)',
         borderColor: 'var(--k1-border-strong)',
         color: 'var(--k1-text-primary)',
+        marginBottom: 'env(safe-area-inset-bottom, 0px)',
       }}
     >
       {/* Route Progress Bar */}
