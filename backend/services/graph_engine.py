@@ -1672,9 +1672,8 @@ class MultimodalGraphEngine:
                 cand["data_confidence"] = f"Confirmed Operating Stand Corridor • {auto_leg['fare_details']['pricing_source']}"
             results.append(cand)
 
-        # Check 1-transfer auto+auto connections when no confirmed VERIFIED direct corridor already serves both
-        has_confirmed_direct = any(c["corridor_type"] == "Confirmed Shared Auto" for c in results)
-        if not has_confirmed_direct and len(dir_entries) >= 2:
+        # Check 1-transfer auto+auto connections only when no direct active auto corridor already serves both
+        if not results and len(dir_entries) >= 2:
             best_transfer_cand: Optional[Dict[str, Any]] = None
             best_transfer_score = 10**9
             for c1, seq1, tot1 in dir_entries:
@@ -1702,8 +1701,15 @@ class MultimodalGraphEngine:
                         for j2, wd in d_candidates:
                             for k1 in range(i1 + 1, len(seq1)):
                                 st1 = stands[seq1[k1]]
+                                if haversine_coords(s_o["lat"], s_o["lng"], st1["lat"], st1["lng"]) < 250:
+                                    continue
+                                if direct_m > 0 and haversine_coords(st1["lat"], st1["lng"], dest_loc.coordinates.lat, dest_loc.coordinates.lng) > direct_m + 350:
+                                    continue
                                 for k2 in range(0, j2):
                                     st2 = stands[seq2[k2]]
+                                    st2_end = stands[seq2[j2]]
+                                    if haversine_coords(st2["lat"], st2["lng"], st2_end["lat"], st2_end["lng"]) < 250:
+                                        continue
                                     xfer_m = int(round(haversine_coords(st1["lat"], st1["lng"], st2["lat"], st2["lng"])))
                                     if xfer_m > 350:
                                         continue
@@ -1711,6 +1717,8 @@ class MultimodalGraphEngine:
                                         continue
                                     seg1 = seq1[i1 : k1 + 1]
                                     seg2 = seq2[k2 : j2 + 1]
+                                    if set(seg1[:-1]) & set(seg2[1:]):
+                                        continue
                                     l1 = self._build_auto_segment_leg(c1, seg1, stands, "_t1", total_corr_dist_m=tot1)
                                     l2 = self._build_auto_segment_leg(c2, seg2, stands, "_t2", total_corr_dist_m=tot2)
                                     if not l1 or not l2:
@@ -1791,17 +1799,25 @@ class MultimodalGraphEngine:
         results: List[Dict[str, Any]] = []
         best_auto_metro: Optional[Dict[str, Any]] = None
         best_am_score = 10**9
+        has_direct_short_metro = any(
+            m.get("total_transfers", 0) == 0 and m.get("total_walking_meters", 9999) <= 650
+            for m in metro_cands
+        )
 
         # Case A: Origin reaches Auto Stand -> Auto -> Stand near Metro -> Metro -> Destination
-        if min_dest_metro_m <= 1200:
+        if not has_direct_short_metro and min_dest_metro_m <= 1200:
             for corr, seq, tot_m in usable:
                 for i, sid_o in enumerate(seq[:-1]):
                     so = stands[sid_o]
                     wo = int(round(haversine_coords(origin_loc.coordinates.lat, origin_loc.coordinates.lng, so["lat"], so["lng"])))
                     if wo > max_stand_walk_m:
                         continue
+                    so_to_dest = haversine_coords(so["lat"], so["lng"], dest_loc.coordinates.lat, dest_loc.coordinates.lng)
                     for j in range(i + 1, len(seq)):
                         sd = stands[seq[j]]
+                        sd_to_dest = haversine_coords(sd["lat"], sd["lng"], dest_loc.coordinates.lat, dest_loc.coordinates.lng)
+                        if sd_to_dest >= direct_m * 0.92 or sd_to_dest >= so_to_dest - 150:
+                            continue
                         d_metro_dist = min(
                             (haversine_coords(sd["lat"], sd["lng"], mst["lat"], mst["lng"]) for mst in _METRO_STATIONS.values()),
                             default=10**9,
@@ -1837,7 +1853,7 @@ class MultimodalGraphEngine:
                             )
 
         # Case B: Origin -> Metro -> Metro near Auto Stand -> Auto -> Destination
-        if not best_auto_metro and min_orig_metro_m <= 1200:
+        if not has_direct_short_metro and not best_auto_metro and min_orig_metro_m <= 1200:
             for corr, seq, tot_m in usable:
                 for j in range(1, len(seq)):
                     sd = stands[seq[j]]
@@ -1846,6 +1862,10 @@ class MultimodalGraphEngine:
                         continue
                     for i in range(0, j):
                         so = stands[seq[i]]
+                        orig_to_so = haversine_coords(origin_loc.coordinates.lat, origin_loc.coordinates.lng, so["lat"], so["lng"])
+                        so_to_dest = haversine_coords(so["lat"], so["lng"], dest_loc.coordinates.lat, dest_loc.coordinates.lng)
+                        if orig_to_so >= direct_m * 0.92 or so_to_dest >= direct_m - 150:
+                            continue
                         o_metro_dist = min(
                             (haversine_coords(so["lat"], so["lng"], mst["lat"], mst["lng"]) for mst in _METRO_STATIONS.values()),
                             default=10**9,
@@ -1882,7 +1902,7 @@ class MultimodalGraphEngine:
         if best_auto_metro:
             results.append(best_auto_metro)
 
-        # Case C: Auto + Verified Bus when no direct verified Bus and no direct Auto connect both points
+        # Case C: Auto + Verified Bus (both Auto->Bus and Bus->Auto) when no direct verified Bus and no direct Auto connect both points
         has_direct_bus = any(b.get("total_transfers", 0) == 0 for b in bus_cands)
         if not has_direct_bus and not auto_cands and direct_m >= 1800:
             best_ab: Optional[Dict[str, Any]] = None
@@ -1893,8 +1913,12 @@ class MultimodalGraphEngine:
                     wo = int(round(haversine_coords(origin_loc.coordinates.lat, origin_loc.coordinates.lng, so["lat"], so["lng"])))
                     if wo > max_stand_walk_m:
                         continue
+                    so_to_dest = haversine_coords(so["lat"], so["lng"], dest_loc.coordinates.lat, dest_loc.coordinates.lng)
                     for j in range(i + 1, len(seq)):
                         sd = stands[seq[j]]
+                        sd_to_dest = haversine_coords(sd["lat"], sd["lng"], dest_loc.coordinates.lat, dest_loc.coordinates.lng)
+                        if sd_to_dest >= direct_m * 0.92 or sd_to_dest >= so_to_dest - 150:
+                            continue
                         stand_loc = self.synthesize_dynamic_location(sd["name"], Coordinates(lat=sd["lat"], lng=sd["lng"]), f"hub_{sd['id']}")
                         b_options = self._build_verified_bus_candidates(stand_loc, dest_loc)
                         if not b_options:
@@ -1921,6 +1945,44 @@ class MultimodalGraphEngine:
                                 legs=comb_legs,
                                 unverified=False,
                                 summary=f"{so['name']} → {sd['name']} (Auto) + Bus to {dest_loc.name}",
+                            )
+            for corr, seq, tot_m in usable:
+                for j in range(1, len(seq)):
+                    sd = stands[seq[j]]
+                    wd = int(round(haversine_coords(dest_loc.coordinates.lat, dest_loc.coordinates.lng, sd["lat"], sd["lng"])))
+                    if wd > max_stand_walk_m:
+                        continue
+                    for i in range(0, j):
+                        so = stands[seq[i]]
+                        orig_to_so = haversine_coords(origin_loc.coordinates.lat, origin_loc.coordinates.lng, so["lat"], so["lng"])
+                        so_to_dest = haversine_coords(so["lat"], so["lng"], dest_loc.coordinates.lat, dest_loc.coordinates.lng)
+                        if orig_to_so >= direct_m * 0.92 or so_to_dest >= direct_m - 150:
+                            continue
+                        stand_loc = self.synthesize_dynamic_location(so["name"], Coordinates(lat=so["lat"], lng=so["lng"]), f"hub_{so['id']}")
+                        b_options = self._build_verified_bus_candidates(origin_loc, stand_loc)
+                        if not b_options:
+                            continue
+                        b_best = min(b_options, key=lambda x: x["total_duration_minutes"])
+                        a_leg = self._build_auto_segment_leg(corr, seq[i : j + 1], stands, "_ba", total_corr_dist_m=tot_m)
+                        if not a_leg:
+                            continue
+                        tot_dist = b_best["total_distance_meters"] + a_leg["distance_meters"] + wd
+                        if tot_dist > direct_m * 1.65 + 1400:
+                            continue
+                        score = b_best["total_duration_minutes"] + a_leg["duration_minutes"] + round(wd / 75.0)
+                        if score < best_ab_score:
+                            best_ab_score = score
+                            comb_legs = list(b_best["legs"])
+                            comb_legs.append(a_leg)
+                            if wd > 25:
+                                comb_legs.append(_make_walk_leg(len(comb_legs), sd["name"], dest_loc.name, Coordinates(lat=sd["lat"], lng=sd["lng"]), dest_loc.coordinates, wd, max(1, round(wd / 75)), f"Walk {wd}m from {sd['name']} to {dest_loc.name}."))
+                            best_ab = self._finalize_candidate(
+                                route_id=f"mm_bus_auto_{corr['route_id']}_{so['id']}_{sd['id']}",
+                                title=f"Bus + Shared Auto (via {so['name']})",
+                                corridor_type="Multimodal Bus + Auto",
+                                legs=comb_legs,
+                                unverified=False,
+                                summary=f"Bus to {so['name']} + Shared Auto → {sd['name']}",
                             )
             if best_ab:
                 results.append(best_ab)

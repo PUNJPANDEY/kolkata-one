@@ -76,6 +76,7 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
   const [activeSubTab, setActiveSubTab] = useState<PlannerSubTab>('plan');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
   const [showMatrixSection, setShowMatrixSection] = useState<boolean>(false);
+  const [showAllOptions, setShowAllOptions] = useState<boolean>(false);
   const [recentJourneys, setRecentJourneys] = useState<RecentJourneyItem[]>(() => getRecentJourneys());
   const [bookmarkFeedback, setBookmarkFeedback] = useState<string | null>(null);
   const [showReportModal, setShowReportModal] = useState<boolean>(false);
@@ -111,6 +112,7 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
       setNavigatingJourney(null);
       setPlanResult(null);
       setSelectedJourney(null);
+      setShowAllOptions(false);
 
       try {
         const result = await planDynamicJourney(
@@ -242,10 +244,40 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
     planResult?.mode_feasibility?.find((m) => !m.feasible && m.mode === 'tram') ||
     planResult?.mode_feasibility?.find((m) => !m.feasible);
 
-  const visibleOptions = (planResult?.options || []).slice(
-    0,
-    unavailableHighlight && (planResult?.options?.length || 0) >= 3 ? 3 : 4
-  );
+  const allOptions = planResult?.options || [];
+  const collapsedSlotCount =
+    unavailableHighlight && allOptions.length >= 3 ? 3 : 4;
+
+  // Preserve rank #1 while ensuring each distinct transit mode (especially Shared Auto) isn't crowded out by duplicate bus numbers
+  const collapsedOptions = (() => {
+    if (allOptions.length <= collapsedSlotCount) return allOptions;
+    const picked: JourneyOption[] = [allOptions[0]];
+    const pickedIds = new Set<string>([allOptions[0].route_id]);
+    const leadModesSeen = new Set<string>([allOptions[0].primary_modes[0] || 'bus']);
+
+    // Prioritize surfacing the best option for distinct modes (e.g. auto, metro, ferry, bus) before repeating the same mode
+    for (const opt of allOptions.slice(1)) {
+      if (picked.length >= collapsedSlotCount) break;
+      const modeKey = opt.primary_modes.includes('auto')
+        ? 'auto'
+        : opt.primary_modes[0] || 'bus';
+      if (!leadModesSeen.has(modeKey)) {
+        picked.push(opt);
+        pickedIds.add(opt.route_id);
+        leadModesSeen.add(modeKey);
+      }
+    }
+    for (const opt of allOptions.slice(1)) {
+      if (picked.length >= collapsedSlotCount) break;
+      if (!pickedIds.has(opt.route_id)) {
+        picked.push(opt);
+        pickedIds.add(opt.route_id);
+      }
+    }
+    return picked;
+  })();
+
+  const visibleOptions = showAllOptions ? allOptions : collapsedOptions;
 
   const handleSaveCurrentRoute = () => {
     if (!originPlace || !destPlace) return;
@@ -1071,6 +1103,34 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
                       </p>
                     </div>
                   )}
+                </div>
+              )}
+
+              {!loading && allOptions.length > collapsedOptions.length && (
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    data-testid="toggle-all-options-btn"
+                    onClick={() => setShowAllOptions((prev) => !prev)}
+                    className="px-4 py-2 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: 'var(--k1-bg-surface)',
+                      borderColor: 'var(--k1-border-strong)',
+                      color: 'var(--k1-primary)',
+                    }}
+                  >
+                    {showAllOptions ? (
+                      <>
+                        <ChevronUp className="w-3.5 h-3.5" />
+                        <span>Show fewer options</span>
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="w-3.5 h-3.5" />
+                        <span>Show all {allOptions.length} transit options</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               )}
 

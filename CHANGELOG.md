@@ -2,6 +2,15 @@
 
 All notable changes to **Kolkata One** by **Team AKYA** are documented in this file.
 
+## [1.1.3] - 2026-11-30
+
+### Fixed
+- **Shared-Auto UI Visibility & Ranking:** Replaced top-3 hard truncation in `JourneyPlannerPage.tsx` with mode-diverse top-row prioritization and a **Show all transit options** toggle so available Shared Auto routes are never crowded off-screen by redundant bus route variants.
+- **Stand Snapping & Backwards/Duplicate Detours:** Aligned shared-auto stand radius to `950m` with anti-backtracking checks, prevented duplicate 1-transfer auto routes when a direct corridor exists, and blocked backwards `Auto + Metro` detours where direct short-walk Metro exists.
+- **Multimodal Discovery & Fare Integrity:** Added symmetrical `Bus + Auto` pairing alongside `Auto + Bus`, and fixed unavailable-fare handling in `graph_engine.py`, `jis_scorer.py`, and `routingService.ts` so unknown fares always render as `Fare Unavailable` and never `₹0` / `Free`.
+
+---
+
 ## [1.1.2] - 2026-11-29
 
 ### Added

@@ -7,10 +7,28 @@ export interface ReleaseNoteEntry {
   bugFixes: string[];
 }
 
-export const CURRENT_APP_VERSION = '1.1.2';
+export const CURRENT_APP_VERSION = '1.1.3';
 export const ACK_VERSION_KEY = 'kolkata_one_last_ack_version_v1';
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '1.1.3': {
+    version: '1.1.3',
+    releaseDate: '2026-11-30',
+    title: 'Shared-Auto Routing Reliability & UI Discovery',
+    newFeatures: [
+      'Added mode-diverse option selection in the main results grid plus a Show all transit options toggle so Shared Auto routes are never pushed out by multiple bus numbers.',
+      'Added symmetrical Bus + Shared Auto multimodal pairing alongside Shared Auto + Bus for off-corridor trips.',
+    ],
+    improvements: [
+      'Unified shared-auto stand snapping radius to 950m with anti-backtracking and monotonic forward-progress checks across non-hub Kolkata locations.',
+      'Re-audited all 12 shared-auto corridors across Kolkata & Salt Lake with transparent VERIFIED vs PARTIALLY_VERIFIED labels and non-official fare estimation methods.',
+    ],
+    bugFixes: [
+      'Stopped duplicate overlapping 1-transfer auto routes when a direct shared-auto corridor already serves the journey.',
+      'Blocked backwards Auto + Metro detours where a direct short-walk Metro line already connects both stops.',
+      'Fixed unavailable fares so missing union fares render as Fare Unavailable and never display as ₹0 or Free.',
+    ],
+  },
   '1.1.2': {
     version: '1.1.2',
     releaseDate: '2026-11-29',

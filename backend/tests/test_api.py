@@ -630,10 +630,13 @@ class TestKolkataOneBackend(unittest.TestCase):
         self.assertTrue(any("auto" in o.primary_modes for o in fwd.options))
         self.assertTrue(any("auto" in o.primary_modes for o in rev.options))
 
-        # 2. Sealdah -> Karunamoyee surfaces both Auto+Metro and Auto+Auto Transfer
+        # 2. Sealdah -> Karunamoyee surfaces Auto+Auto Transfer (direct Green Line Metro already connects Sealdah -> Karunamoyee without redundant Auto+Metro),
+        #    while Bidhannagar -> Esplanade & Biswa Bangla -> Esplanade surface Multimodal Auto + Metro
         sk = plan_journey(PlanJourneyRequest(origin_id="sealdah_station", destination_id="karunamoyee_hub"))
-        self.assertTrue(any(o.corridor_type == "Multimodal Auto + Metro" for o in sk.options))
         self.assertTrue(any("Transfer" in o.corridor_type and "auto" in o.primary_modes for o in sk.options))
+        self.assertFalse(any(o.corridor_type == "Multimodal Auto + Metro" for o in sk.options))
+        be = plan_journey(PlanJourneyRequest(origin_id="bidhannagar_station", destination_id="esplanade_hub"))
+        self.assertTrue(any(o.corridor_type == "Multimodal Auto + Metro" for o in be.options))
 
         # 3. Auto-to-auto transfer with 250m interchange walk succeeds (previously blocked at 180m)
         xfer_ds = {
@@ -652,6 +655,50 @@ class TestKolkataOneBackend(unittest.TestCase):
         lb = graph_engine.synthesize_dynamic_location("Dest", Coordinates(lat=22.5822, lng=88.4250), "lb")
         xhits = graph_engine.match_verified_auto_corridors(la, lb, auto_dataset=xfer_ds)
         self.assertTrue(any(len([lg for lg in h["legs"] if lg["mode"] == "auto"]) == 2 for h in xhits))
+
+        # 4. No backwards Auto+Metro detour & no duplicate overlapping transfer when direct corridor serves Karunamoyee -> College More
+        kc = plan_journey(PlanJourneyRequest(origin_id="karunamoyee_hub", destination_id="college_more_sector_v"))
+        for opt in kc.options:
+            if "auto" in opt.primary_modes:
+                alegs = [lg for lg in opt.legs if lg.mode == "auto"]
+                self.assertEqual(len(alegs), 1, f"Duplicate auto transfer on direct corridor: {opt.title}")
+                self.assertNotIn("Central Park", opt.title, f"Backwards Central Park detour returned: {opt.title}")
+
+        cc_phool = plan_journey(
+            PlanJourneyRequest(
+                origin=DynamicPointInput(name="City Centre", coordinates=Coordinates(lat=22.587099, lng=88.407891)),
+                destination=phool,
+            )
+        )
+        for opt in cc_phool.options:
+            if opt.primary_modes == ["auto", "metro"]:
+                self.assertNotIn("Central Park", opt.title, "Must not route east from City Centre to Central Park just to ride Metro west to Phoolbagan")
+
+        # 5. Symmetrical Auto+Bus & Bus+Auto multimodal discovery when no direct bus & no direct auto serve an off-corridor pair
+        off_dest = graph_engine.synthesize_dynamic_location("Behala Chowrasta Edge", Coordinates(lat=22.4979, lng=88.3133), "behala_edge")
+        off_orig = graph_engine.synthesize_dynamic_location("New Town Action Area", Coordinates(lat=22.5801, lng=88.4586), "nt_orig")
+        ab_ds = {
+            "stands": {
+                "nt1": {"id": "nt1", "name": "New Town Auto Stand", "lat": 22.5801, "lng": 88.4586},
+                "es1": {"id": "es1", "name": "Esplanade Auto End", "lat": 22.5675, "lng": 88.3520},
+            },
+            "corridors": [
+                {"route_id": "ab_test", "mode": "auto", "route_name": "NT -> Esplanade Test", "ordered_stop_ids": ["nt1", "es1"], "bidirectional": True, "verification_status": "PARTIALLY_VERIFIED", "service_status": "ACTIVE", "fare_min_inr": 15, "fare_max_inr": 25},
+            ],
+        }
+        ab_cands = graph_engine._build_auto_multimodal_candidates(off_orig, off_dest, metro_cands=[], bus_cands=[], auto_cands=[], auto_dataset=ab_ds)
+        self.assertTrue(any(c["corridor_type"] in ("Multimodal Auto + Bus", "Multimodal Bus + Auto") for c in ab_cands))
+        ba_cands = graph_engine._build_auto_multimodal_candidates(off_dest, off_orig, metro_cands=[], bus_cands=[], auto_cands=[], auto_dataset=ab_ds)
+        self.assertTrue(any(c["corridor_type"] in ("Multimodal Auto + Bus", "Multimodal Bus + Auto") for c in ba_cands))
+
+        # 6. Origins far from any auto stand (>950m) cleanly return 0 auto options instead of fabricating a snap
+        barasat = plan_journey(
+            PlanJourneyRequest(
+                origin=DynamicPointInput(name="Barasat Edge", coordinates=Coordinates(lat=22.7191, lng=88.4826)),
+                destination_id="karunamoyee_hub",
+            )
+        )
+        self.assertFalse(any("auto" in o.primary_modes for o in barasat.options))
 
 
 if __name__ == "__main__":

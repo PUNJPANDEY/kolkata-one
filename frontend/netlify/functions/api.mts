@@ -115,7 +115,7 @@ export default async (req: Request): Promise<Response> => {
     const manifest = releaseManifestRaw as Record<string, unknown>;
     try {
       const res = await fetch('https://api.github.com/repos/PUNJPANDEY/kolkata-one/releases/latest', {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'KolkataOne-UpdateService/1.1.2' },
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'KolkataOne-UpdateService/1.1.3' },
       });
       if (res.ok) {
         const gh = (await res.json()) as {

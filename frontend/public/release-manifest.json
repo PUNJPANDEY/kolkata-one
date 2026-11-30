@@ -1,18 +1,18 @@
 {
-  "versionName": "1.1.2",
-  "versionCode": 4,
-  "tagName": "v1.1.2",
-  "releaseTitle": "Kolkata One v1.1.2 — In-App Updates & Platform Reliability",
-  "releaseDescription": "Replaces push update infrastructure with lightweight in-app update notices on launch and resume, preserving manual update verification, MapLibre vector maps, and verified Kolkata transit routing.",
+  "versionName": "1.1.3",
+  "versionCode": 5,
+  "tagName": "v1.1.3",
+  "releaseTitle": "Kolkata One v1.1.3 — Shared-Auto Routing Reliability & UI Discovery",
+  "releaseDescription": "Resolves real-world shared-auto route discovery, duplicate transfer, backwards multimodal detour, UI card truncation, and unavailable-fare display issues across backend and frontend.",
   "releaseNotes": [
-    "Replaced push-based update announcements with automatic in-app update notices on launch and background resume when a newer published stable release is available.",
-    "Added Check for Updates (opens the existing manual update check without auto-downloading) and Maybe Later (remembers dismissal per version until a newer stable release ships).",
-    "Removed FCM/VAPID push-only dependencies, endpoints, workflows, and POST_NOTIFICATIONS permission while preserving unrelated app functionality and network-first PWA updates.",
-    "Enforced draft/prerelease exclusion, 6-hour cooldown deduplication, offline/stale-response safety, and active-navigation deferral.",
-    "Preserved MapLibre GL JS vector maps, 2D fallback, verified transit datasets, and honest route-integrity safeguards across Android APK, iPhone Home Screen PWA, and desktop web."
+    "Ensured available Shared Auto options surface in the primary route card grid instead of being hidden behind redundant bus numbers at ranks #4+.",
+    "Added a Show all transit options toggle so commuters can expand every valid route on demand.",
+    "Raised auto-stand access radius to 950m (matching Metro, Bus, and Tram) with anti-backtracking guards for non-hub residential origins.",
+    "Eliminated duplicate overlapping auto transfers when direct corridors exist and blocked backwards Auto + Metro detours.",
+    "Added symmetrical Bus + Auto multimodal discovery alongside Auto + Bus and enforced Fare Unavailable display instead of ₹0/Free on unknown fares."
   ],
-  "releaseDate": "2026-11-29",
-  "apkDownloadUrl": "https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.2/KolkataOne-v1.1.2.apk",
-  "webUpdateUrl": "https://kolkata-one.netlify.app/?update=1&version=1.1.2",
+  "releaseDate": "2026-11-30",
+  "apkDownloadUrl": "https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.3/KolkataOne-v1.1.3.apk",
+  "webUpdateUrl": "https://kolkata-one.netlify.app/?update=1&version=1.1.3",
   "releaseStatus": "published"
 }

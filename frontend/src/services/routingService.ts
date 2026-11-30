@@ -2378,9 +2378,8 @@ export function matchVerifiedAutoCorridors(
     results.push(cand);
   }
 
-  // 1-transfer Auto+Auto connection if no confirmed direct auto serves the pair
-  const hasConfirmedDirect = results.some((r) => r.corridor_type === 'Confirmed Shared Auto');
-  if (!hasConfirmedDirect && dirEntries.length >= 2) {
+  // 1-transfer Auto+Auto connection only when no direct active auto corridor serves the pair
+  if (results.length === 0 && dirEntries.length >= 2) {
     let bestTransfer: RawCandidate | null = null;
     let bestScore = 1e9;
     for (const e1 of dirEntries) {
@@ -2403,13 +2402,18 @@ export function matchVerifiedAutoCorridors(
           for (const [j2, wd] of dHits) {
             for (let k1 = i1 + 1; k1 < e1.stopIds.length; k1++) {
               const st1 = stands[e1.stopIds[k1]];
+              if (haversineMetersCoords(sO.lat, sO.lng, st1.lat, st1.lng) < 250) continue;
+              if (directM > 0 && haversineMetersCoords(st1.lat, st1.lng, dest.coordinates.lat, dest.coordinates.lng) > directM + 350) continue;
               for (let k2 = 0; k2 < j2; k2++) {
                 const st2 = stands[e2.stopIds[k2]];
+                const st2End = stands[e2.stopIds[j2]];
+                if (haversineMetersCoords(st2.lat, st2.lng, st2End.lat, st2End.lng) < 250) continue;
                 const xferM = Math.round(haversineMetersCoords(st1.lat, st1.lng, st2.lat, st2.lng));
                 if (xferM > 350) continue;
                 if (directM > 0 && wo + xferM + wd >= directM * 0.92) continue;
             const seg1 = e1.stopIds.slice(i1, k1 + 1);
             const seg2 = e2.stopIds.slice(k2, j2 + 1);
+            if (seg1.slice(0, -1).some((sid) => seg2.slice(1).includes(sid))) continue;
             const l1 = buildAutoSegmentLeg(e1.corr, seg1, stands, '_t1', e1.totM);
             const l2 = buildAutoSegmentLeg(e2.corr, seg2, stands, '_t2', e2.totM);
             if (!l1 || !l2) continue;
@@ -2454,7 +2458,7 @@ export function matchVerifiedAutoCorridors(
 function buildAutoMultimodalCandidates(
   origin: PlacePoint,
   dest: PlacePoint,
-  _metroCands: RawCandidate[],
+  metroCands: RawCandidate[],
   busCands: RawCandidate[],
   autoCands: RawCandidate[],
   autoDatasetOverride?: AutosDatasetShape,
@@ -2489,15 +2493,21 @@ function buildAutoMultimodalCandidates(
 
   let bestAM: RawCandidate | null = null;
   let bestScore = 1e9;
+  const hasDirectShortMetro = metroCands.some(
+    (m) => m.total_transfers === 0 && m.total_walking_meters <= 650
+  );
 
-  if (minDestMetro <= 1200) {
+  if (!hasDirectShortMetro && minDestMetro <= 1200) {
     for (const { corr, seq, totM } of usable) {
       for (let i = 0; i < seq.length - 1; i++) {
         const so = stands[seq[i]];
         const wo = Math.round(haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, so.lat, so.lng));
         if (wo > maxStandWalkM) continue;
+        const soToDest = haversineMetersCoords(so.lat, so.lng, dest.coordinates.lat, dest.coordinates.lng);
         for (let j = i + 1; j < seq.length; j++) {
           const sd = stands[seq[j]];
+          const sdToDest = haversineMetersCoords(sd.lat, sd.lng, dest.coordinates.lat, dest.coordinates.lng);
+          if (sdToDest >= directM * 0.92 || sdToDest >= soToDest - 150) continue;
           if (nearestMetroDist({ lat: sd.lat, lng: sd.lng }) > 1000) continue;
           const standPt: PlacePoint = { id: `hub_${sd.id}`, name: sd.name, coordinates: { lat: sd.lat, lng: sd.lng }, zone: 'Kolkata', source: 'verified_hub' };
           const mOpts = buildMetroCandidates(standPt, dest);
@@ -2526,7 +2536,7 @@ function buildAutoMultimodalCandidates(
       }
     }
   }
-  if (!bestAM && minOrigMetro <= 1200) {
+  if (!hasDirectShortMetro && !bestAM && minOrigMetro <= 1200) {
     for (const { corr, seq, totM } of usable) {
       for (let j = 1; j < seq.length; j++) {
         const sd = stands[seq[j]];
@@ -2534,6 +2544,9 @@ function buildAutoMultimodalCandidates(
         if (wd > maxStandWalkM) continue;
         for (let i = 0; i < j; i++) {
           const so = stands[seq[i]];
+          const origToSo = haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, so.lat, so.lng);
+          const soToDest = haversineMetersCoords(so.lat, so.lng, dest.coordinates.lat, dest.coordinates.lng);
+          if (origToSo >= directM * 0.92 || soToDest >= directM - 150) continue;
           if (nearestMetroDist({ lat: so.lat, lng: so.lng }) > 1000) continue;
           const standPt: PlacePoint = { id: `hub_${so.id}`, name: so.name, coordinates: { lat: so.lat, lng: so.lng }, zone: 'Kolkata', source: 'verified_hub' };
           const mOpts = buildMetroCandidates(origin, standPt);
@@ -2572,8 +2585,11 @@ function buildAutoMultimodalCandidates(
         const so = stands[seq[i]];
         const wo = Math.round(haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, so.lat, so.lng));
         if (wo > maxStandWalkM) continue;
+        const soToDest = haversineMetersCoords(so.lat, so.lng, dest.coordinates.lat, dest.coordinates.lng);
         for (let j = i + 1; j < seq.length; j++) {
           const sd = stands[seq[j]];
+          const sdToDest = haversineMetersCoords(sd.lat, sd.lng, dest.coordinates.lat, dest.coordinates.lng);
+          if (sdToDest >= directM * 0.92 || sdToDest >= soToDest - 150) continue;
           const standPt: PlacePoint = { id: `hub_${sd.id}`, name: sd.name, coordinates: { lat: sd.lat, lng: sd.lng }, zone: 'Kolkata', source: 'verified_hub' };
           const bOpts = buildVerifiedBusCandidates(standPt, dest);
           if (bOpts.length === 0) continue;
@@ -2595,6 +2611,41 @@ function buildAutoMultimodalCandidates(
               combLegs,
               false,
               `${so.name} → ${sd.name} (Auto) + Bus to ${dest.name}`
+            );
+          }
+        }
+      }
+    }
+    for (const { corr, seq, totM } of usable) {
+      for (let j = 1; j < seq.length; j++) {
+        const sd = stands[seq[j]];
+        const wd = Math.round(haversineMetersCoords(dest.coordinates.lat, dest.coordinates.lng, sd.lat, sd.lng));
+        if (wd > maxStandWalkM) continue;
+        for (let i = 0; i < j; i++) {
+          const so = stands[seq[i]];
+          const origToSo = haversineMetersCoords(origin.coordinates.lat, origin.coordinates.lng, so.lat, so.lng);
+          const soToDest = haversineMetersCoords(so.lat, so.lng, dest.coordinates.lat, dest.coordinates.lng);
+          if (origToSo >= directM * 0.92 || soToDest >= directM - 150) continue;
+          const standPt: PlacePoint = { id: `hub_${so.id}`, name: so.name, coordinates: { lat: so.lat, lng: so.lng }, zone: 'Kolkata', source: 'verified_hub' };
+          const bOpts = buildVerifiedBusCandidates(origin, standPt);
+          if (bOpts.length === 0) continue;
+          const bBest = [...bOpts].sort((a, b) => a.total_duration_minutes - b.total_duration_minutes)[0];
+          const aLeg = buildAutoSegmentLeg(corr, seq.slice(i, j + 1), stands, '_ba', totM);
+          if (!aLeg) continue;
+          const totDist = (bBest.total_distance_meters || 0) + (aLeg.distance_meters || 0) + wd;
+          if (totDist > directM * 1.65 + 1400) continue;
+          const score = bBest.total_duration_minutes + aLeg.duration_minutes + Math.round(wd / 75);
+          if (score < bestABScore) {
+            bestABScore = score;
+            const combLegs: TransitLeg[] = [...bBest.legs, aLeg];
+            if (wd > 25) combLegs.push(makeWalkLeg(combLegs.length, sd.name, dest.name, { lat: sd.lat, lng: sd.lng }, dest.coordinates, wd, Math.max(1, Math.round(wd / 75)), `Walk ${wd}m from ${sd.name} to ${dest.name}.`));
+            bestAB = finalizeCandidate(
+              `mm_bus_auto_${corr.route_id}_${so.id}_${sd.id}`,
+              `Bus + Shared Auto (via ${so.name})`,
+              'Multimodal Bus + Auto',
+              combLegs,
+              false,
+              `Bus to ${so.name} + Shared Auto → ${sd.name}`
             );
           }
         }
