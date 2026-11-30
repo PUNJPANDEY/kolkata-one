@@ -7,10 +7,30 @@ export interface ReleaseNoteEntry {
   bugFixes: string[];
 }
 
-export const CURRENT_APP_VERSION = '1.1.3';
+export const CURRENT_APP_VERSION = '1.2.0';
 export const ACK_VERSION_KEY = 'kolkata_one_last_ack_version_v1';
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '1.2.0': {
+    version: '1.2.0',
+    releaseDate: '2026-11-30',
+    title: 'Modular Shared-Auto Routing Engine Rebuild',
+    newFeatures: [
+      'Rebuilt the shared-auto routing engine into a modular authoritative directed-graph subsystem (backend/services/routing/ and server-side Netlify Functions routing module).',
+      'Added independent Route Availability Confidence and Fare Confidence badges plus structured Shared-Auto Coverage Notices when an origin or destination lies outside the 950m audited stand radius.',
+      'Added /api/v1.2/journeys/plan returning structured diagnostics alongside options[] without breaking /api/journeys/plan compatibility.',
+    ],
+    improvements: [
+      'Retired the duplicated 2,800-line browser-side routing solver in frontend/src/services/routingService.ts in favor of a thin, schema-validated API client preserving Capacitor native API routing.',
+      'Isolated MapComponent inside MapErrorBoundary so route discovery and journey details work independently of MapLibre, WebGL, or map tile failures.',
+      'Guaranteed direct shared-auto preservation in the primary route grid without top-3 truncation.',
+    ],
+    bugFixes: [
+      'Fixed Metro -> Auto suppression when Auto -> Metro candidates existed and removed the single-candidate Auto + Metro bottleneck.',
+      'Fixed Auto -> Bus and Bus -> Auto suppression while adding an anti-redundant-transfer guard so commuters are never told to take an auto to board the exact same direct bus already serving their origin.',
+      'Ensured unknown shared-auto fares never render as ₹0 or Free and never suppress valid routes in JIS ranking.',
+    ],
+  },
   '1.1.3': {
     version: '1.1.3',
     releaseDate: '2026-11-30',

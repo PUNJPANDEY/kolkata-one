@@ -1,4 +1,4 @@
-import { FareType, JourneyOption } from '../types';
+import { FareType, JourneyOption, TransitLeg } from '../types';
 
 export interface FareStatusMeta {
   label: 'Official Fare' | 'Live Fare' | 'Estimated Fare' | 'Fare Unavailable';
@@ -48,14 +48,19 @@ export function getFareStatusMeta(fareType?: FareType | string): FareStatusMeta 
 
 /**
  * Formats an honest fare amount or realistic range for a journey option.
- * Cabs/taxis always surface a realistic range when live surge pricing is absent.
+ * Never renders unavailable or null fares as ₹0 or Free.
  */
 export function formatJourneyFareDisplay(
   journey: JourneyOption,
   opts?: { plainFreeText?: boolean; plainRangeJoiner?: string }
 ): string {
   const fd = journey.fare_details;
-  if (fd?.fare_type === 'unavailable') {
+  if (
+    fd?.fare_type === 'unavailable' ||
+    journey.fare_confidence === 'UNAVAILABLE' ||
+    fd?.fare_confidence === 'UNAVAILABLE' ||
+    journey.total_fare_inr == null
+  ) {
     return 'Fare Unavailable';
   }
   const hasDistinctRange =
@@ -70,8 +75,41 @@ export function formatJourneyFareDisplay(
   }
 
   if (journey.total_fare_inr === 0) {
+    const isPureWalk =
+      journey.primary_modes.length > 0 && journey.primary_modes.every((m) => m === 'walking');
+    if (!isPureWalk) return 'Fare Unavailable';
     return opts?.plainFreeText ? 'Free (No ticket needed)' : '₹0 (Free)';
   }
 
   return `₹${Math.round(journey.total_fare_inr)}`;
+}
+
+/**
+ * Formats an individual transit leg fare safely without ever showing unavailable fares as ₹0 or Free.
+ */
+export function formatLegFareDisplay(leg: TransitLeg): string {
+  const fd = leg.fare_details;
+  if (leg.mode === 'walking') {
+    return 'Free';
+  }
+  if (
+    fd?.fare_type === 'unavailable' ||
+    leg.fare_confidence === 'UNAVAILABLE' ||
+    fd?.fare_confidence === 'UNAVAILABLE' ||
+    leg.fare_inr == null
+  ) {
+    return 'Fare Unavailable';
+  }
+  if (
+    fd?.fare_type === 'estimated' &&
+    typeof fd?.fare_min_inr === 'number' &&
+    typeof fd?.fare_max_inr === 'number' &&
+    Math.round(fd.fare_min_inr) !== Math.round(fd.fare_max_inr)
+  ) {
+    return `₹${Math.round(fd.fare_min_inr)}–₹${Math.round(fd.fare_max_inr)}`;
+  }
+  if (leg.fare_inr > 0) {
+    return `₹${Math.round(leg.fare_inr)}`;
+  }
+  return 'Fare Unavailable';
 }

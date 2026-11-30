@@ -4,7 +4,7 @@ import {
   isWithinKolkataBounds,
 } from '../../src/services/locationService';
 import { FALLBACK_INSIGHTS } from '../../src/services/api';
-import { computeLocalJourneyPlan } from '../../src/services/routingService';
+import { computeServerJourneyPlan } from './routing/multimodalEngine';
 import { haversineMeters } from '../../src/services/routeProgress';
 import type { LocationItem, PlacePoint, TransitMode } from '../../src/types';
 import releaseManifestRaw from '../../public/release-manifest.json';
@@ -89,6 +89,7 @@ export default async (req: Request): Promise<Response> => {
       team: 'AKYA',
       tagline: 'ONE CITY. CONNECTED MOVEMENT.',
       active_locations_count: VERIFIED_KOLKATA_HUBS.length,
+      engine_version: '1.2.0',
       dynamic_geocoding_enabled: true,
       timestamp: new Date().toISOString(),
     });
@@ -124,7 +125,7 @@ export default async (req: Request): Promise<Response> => {
     const manifest = releaseManifestRaw as Record<string, unknown>;
     try {
       const res = await fetch('https://api.github.com/repos/PUNJPANDEY/kolkata-one/releases/latest', {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'KolkataOne-UpdateService/1.1.3' },
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'KolkataOne-UpdateService/1.2.0' },
       });
       if (res.ok) {
         const gh = (await res.json()) as {
@@ -177,7 +178,8 @@ export default async (req: Request): Promise<Response> => {
     );
   }
 
-  if (req.method === 'POST' && path === '/api/journeys/plan') {
+  if (req.method === 'POST' && (path === '/api/journeys/plan' || path === '/api/v1.2/journeys/plan')) {
+    const isV120Endpoint = path === '/api/v1.2/journeys/plan';
     let body: {
       origin?: Partial<PlacePoint>;
       origin_id?: string;
@@ -185,6 +187,7 @@ export default async (req: Request): Promise<Response> => {
       destination_id?: string;
       preference?: string;
       allowed_modes?: TransitMode[];
+      max_walk_m?: number;
     };
 
     try {
@@ -226,12 +229,36 @@ export default async (req: Request): Promise<Response> => {
       );
     }
 
+    // Optional explicit FastAPI upstream override (never assumed; defaults to built-in Netlify v1.2.0 engine)
+    const explicitFastApi =
+      typeof process !== 'undefined' && process.env?.KOLKATA_ONE_FASTAPI_URL
+        ? process.env.KOLKATA_ONE_FASTAPI_URL.replace(/\/+$/, '')
+        : '';
+    if (explicitFastApi) {
+      try {
+        const upstream = await fetch(`${explicitFastApi}${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (upstream.ok) {
+          return json(await upstream.json());
+        }
+      } catch {
+        // Fall through cleanly to bundled authoritative Netlify v1.2.0 engine
+      }
+    }
+
     try {
-      const plan = await computeLocalJourneyPlan(
+      const plan = await computeServerJourneyPlan(
         origin,
         destination,
         body.preference || 'Best Overall',
-        body.allowed_modes
+        body.allowed_modes,
+        {
+          maxWalkM: typeof body.max_walk_m === 'number' ? body.max_walk_m : 950,
+          allowEmptyResponse: isV120Endpoint,
+        }
       );
       return json(plan);
     } catch (err: unknown) {

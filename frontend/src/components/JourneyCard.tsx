@@ -2,7 +2,7 @@ import React from 'react';
 import { Star, ArrowRight, Navigation, Clock } from 'lucide-react';
 import { JourneyOption } from '../types';
 import { ModeIcon } from './ModeIcon';
-import { DataConfidenceBadge } from './DataConfidenceBadge';
+import { AvailabilityConfidenceBadge, DataConfidenceBadge } from './DataConfidenceBadge';
 import { formatJourneyFareDisplay } from '../services/fareUtils';
 
 interface JourneyCardProps {
@@ -157,10 +157,16 @@ export const JourneyCard: React.FC<JourneyCardProps> = ({
             <div className="text-lg sm:text-xl font-black leading-none tabular-nums whitespace-nowrap" style={{ color: 'var(--k1-text-primary)' }}>
               {fareLabel}
             </div>
-            <div className="mt-1.5">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1">
               <DataConfidenceBadge
                 fareDetails={fd}
+                fareConfidence={journey.fare_confidence}
                 dataConfidenceText={journey.data_confidence}
+                compact
+              />
+              <AvailabilityConfidenceBadge
+                availabilityConfidence={journey.availability_confidence}
+                corridorVerificationStatus={journey.corridor_verification_status}
                 compact
               />
             </div>
@@ -204,6 +210,20 @@ export const JourneyCard: React.FC<JourneyCardProps> = ({
             </button>
           </div>
         </div>
+
+        {journey.warnings && journey.warnings.length > 0 && (
+          <div
+            data-testid="journey-warnings"
+            className="text-[10px] leading-snug px-2.5 py-1.5 rounded-lg border"
+            style={{
+              backgroundColor: 'var(--k1-amber-soft)',
+              borderColor: 'var(--k1-border)',
+              color: 'var(--k1-amber)',
+            }}
+          >
+            {journey.warnings[0]}
+          </div>
+        )}
 
         <div
           className="text-[10px] leading-snug pt-1.5 border-t space-y-0.5"

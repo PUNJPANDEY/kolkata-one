@@ -1,18 +1,18 @@
 {
-  "versionName": "1.1.3",
-  "versionCode": 5,
-  "tagName": "v1.1.3",
-  "releaseTitle": "Kolkata One v1.1.3 — Shared-Auto Routing Reliability & UI Discovery",
-  "releaseDescription": "Resolves real-world shared-auto route discovery, duplicate transfer, backwards multimodal detour, UI card truncation, and unavailable-fare display issues across backend and frontend.",
+  "versionName": "1.2.0",
+  "versionCode": 6,
+  "tagName": "v1.2.0",
+  "releaseTitle": "Kolkata One v1.2.0 \u2014 Modular Shared-Auto Routing Engine Rebuild",
+  "releaseDescription": "Complete architectural rebuild of Kolkata One's shared-auto routing subsystem with an authoritative server-side directed graph, decoupled availability & fare confidence, multimodal symmetry, structured coverage diagnostics, and MapLibre-independent route generation.",
   "releaseNotes": [
-    "Ensured available Shared Auto options surface in the primary route card grid instead of being hidden behind redundant bus numbers at ranks #4+.",
-    "Added a Show all transit options toggle so commuters can expand every valid route on demand.",
-    "Raised auto-stand access radius to 950m (matching Metro, Bus, and Tram) with anti-backtracking guards for non-hub residential origins.",
-    "Eliminated duplicate overlapping auto transfers when direct corridors exist and blocked backwards Auto + Metro detours.",
-    "Added symmetrical Bus + Auto multimodal discovery alongside Auto + Bus and enforced Fare Unavailable display instead of ₹0/Free on unknown fares."
+    "Rebuilt shared-auto routing into a clean modular directed-graph engine (backend/services/routing/ + server-side Netlify routing module) and retired the duplicated 2,800-line browser-side routing engine.",
+    "Fixed Metro + Auto suppression, single-candidate Auto + Metro truncation, and Auto + Bus / Bus + Auto discovery with anti-redundant same-bus transfer safeguards.",
+    "Decoupled route availability confidence (HIGH/MEDIUM/LOW & VERIFIED/PARTIALLY_VERIFIED) from fare confidence (VERIFIED/ESTIMATED/UNAVAILABLE), ensuring unknown fares never display as \u20b90 or Free.",
+    "Added structured coverage diagnostics (nearest audited stand & 950m radius notice) and guaranteed direct shared-auto preservation in the UI.",
+    "Isolated MapLibre rendering behind MapErrorBoundary so route search, cards, and journey details always work independently of WebGL or map tiles."
   ],
   "releaseDate": "2026-11-30",
-  "apkDownloadUrl": "https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.3/KolkataOne-v1.1.3.apk",
-  "webUpdateUrl": "https://kolkata-one.netlify.app/?update=1&version=1.1.3",
+  "apkDownloadUrl": "https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.2.0/KolkataOne-v1.2.0.apk",
+  "webUpdateUrl": "https://kolkata-one.netlify.app/?update=1&version=1.2.0",
   "releaseStatus": "published"
 }

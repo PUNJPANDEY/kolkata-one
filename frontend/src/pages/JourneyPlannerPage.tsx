@@ -36,6 +36,7 @@ import { JourneyCard } from '../components/JourneyCard';
 import { RecommendationBanner } from '../components/RecommendationBanner';
 import { FareComparisonPanel } from '../components/FareComparisonPanel';
 import { MapComponent } from '../components/MapComponent';
+import { MapErrorBoundary } from '../components/MapErrorBoundary';
 import { JourneyDetailsModal } from '../components/JourneyDetailsModal';
 import { SurroundingStopsCard } from '../components/SurroundingStopsCard';
 import { FloatingNavigationHUD } from '../components/FloatingNavigationHUD';
@@ -255,9 +256,18 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
     const pickedIds = new Set<string>([allOptions[0].route_id]);
     const leadModesSeen = new Set<string>([allOptions[0].primary_modes[0] || 'bus']);
 
+    // v1.2.0: Guarantee a valid direct shared-auto option is never crowded out by top-N truncation
+    const directAuto = allOptions.find((o) => o.is_direct_auto && !pickedIds.has(o.route_id));
+    if (directAuto && picked.length < collapsedSlotCount) {
+      picked.push(directAuto);
+      pickedIds.add(directAuto.route_id);
+      leadModesSeen.add('auto');
+    }
+
     // Prioritize surfacing the best option for distinct modes (e.g. auto, metro, ferry, bus) before repeating the same mode
     for (const opt of allOptions.slice(1)) {
       if (picked.length >= collapsedSlotCount) break;
+      if (pickedIds.has(opt.route_id)) continue;
       const modeKey = opt.primary_modes.includes('auto')
         ? 'auto'
         : opt.primary_modes[0] || 'bus';
@@ -316,16 +326,25 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
     if (opts.length <= 1) return tags;
     const minDur = Math.min(...opts.map((o) => o.total_duration_minutes));
     const maxDur = Math.max(...opts.map((o) => o.total_duration_minutes));
-    const paidOpts = opts.filter((o) => o.total_fare_inr > 0);
-    const minPaidFare = paidOpts.length > 0 ? Math.min(...paidOpts.map((o) => o.total_fare_inr)) : 0;
+    const paidOpts = opts.filter(
+      (o) =>
+        o.fare_details?.fare_type !== 'unavailable' &&
+        o.fare_confidence !== 'UNAVAILABLE' &&
+        typeof o.total_fare_inr === 'number' &&
+        o.total_fare_inr > 0
+    );
+    const minPaidFare =
+      paidOpts.length > 0 ? Math.min(...paidOpts.map((o) => o.total_fare_inr as number)) : 0;
     const minTrans = Math.min(...opts.map((o) => o.total_transfers));
     const maxTrans = Math.max(...opts.map((o) => o.total_transfers));
 
     opts.forEach((o) => {
       const badges: string[] = [];
-      if (paidOpts.length >= 2 && o.total_fare_inr > 0 && o.total_fare_inr === minPaidFare) {
+      const isPureWalk = o.primary_modes.length > 0 && o.primary_modes.every((m) => m === 'walking');
+      const isUnavail = o.fare_details?.fare_type === 'unavailable' || o.fare_confidence === 'UNAVAILABLE' || o.total_fare_inr == null;
+      if (!isUnavail && paidOpts.length >= 2 && typeof o.total_fare_inr === 'number' && o.total_fare_inr > 0 && o.total_fare_inr === minPaidFare) {
         badges.push('Cheapest Transit');
-      } else if (o.total_fare_inr === 0 && maxDur > minDur) {
+      } else if (!isUnavail && isPureWalk && o.total_fare_inr === 0 && maxDur > minDur) {
         badges.push('Zero Fare');
       }
       if (maxDur > minDur && o.total_duration_minutes === minDur) {
@@ -1032,6 +1051,28 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
                 </div>
               )}
 
+              {/* v1.2.0 Structured Shared-Auto Coverage Diagnostics */}
+              {!loading && planResult?.diagnostics && planResult.diagnostics.length > 0 && (
+                <div
+                  data-testid="coverage-diagnostics-banner"
+                  className="mb-3 rounded-2xl border px-4 py-3 text-xs space-y-1"
+                  style={{
+                    backgroundColor: 'var(--k1-bg-elevated)',
+                    borderColor: 'var(--k1-border-strong)',
+                    color: 'var(--k1-text-secondary)',
+                  }}
+                >
+                  <div className="font-extrabold" style={{ color: 'var(--k1-text-primary)' }}>
+                    Shared-Auto Coverage Notice
+                  </div>
+                  {planResult.diagnostics.map((diag, idx) => (
+                    <p key={`${diag.code}-${idx}`} className="leading-snug">
+                      {diag.message}
+                    </p>
+                  ))}
+                </div>
+              )}
+
               {/* 4-Card Travel Options Grid */}
               {!loading && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-stretch">
@@ -1195,16 +1236,18 @@ export const JourneyPlannerPage: React.FC<JourneyPlannerPageProps> = ({
           </div>
         </div>
 
-        <MapComponent
-          origin={mapOriginItem}
-          destination={mapDestItem}
-          allLocations={allLocations}
-          selectedJourney={selectedJourney}
-          activeNavPosition={activeNavPosition}
-          pickTarget={pickTarget}
-          onMapPick={handleMapPick}
-          height={simpleMode ? '440px' : '500px'}
-        />
+        <MapErrorBoundary>
+          <MapComponent
+            origin={mapOriginItem}
+            destination={mapDestItem}
+            allLocations={allLocations}
+            selectedJourney={selectedJourney}
+            activeNavPosition={activeNavPosition}
+            pickTarget={pickTarget}
+            onMapPick={handleMapPick}
+            height={simpleMode ? '440px' : '500px'}
+          />
+        </MapErrorBoundary>
 
         {!simpleMode && planResult && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">

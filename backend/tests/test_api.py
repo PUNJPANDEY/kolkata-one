@@ -350,7 +350,8 @@ class TestKolkataOneBackend(unittest.TestCase):
             self.assertNotIn("direct_auto", opt.route_id)
         auto_feas = next(m for m in res.mode_feasibility if m.mode == "auto")
         self.assertFalse(auto_feas.feasible)
-        self.assertEqual(auto_feas.reason, "Shared-auto service not verified for this journey.")
+        self.assertIn("No audited active shared-auto corridor connects", auto_feas.reason)
+        self.assertIn("unverified corridors are excluded", auto_feas.reason)
 
     def test_provenance_and_partial_route_exclusion(self):
         from main import graph_engine
@@ -407,7 +408,8 @@ class TestKolkataOneBackend(unittest.TestCase):
         self.assertFalse(by_mode["bus"].feasible)
         self.assertEqual(by_mode["bus"].reason, "No verified direct bus route found.")
         self.assertFalse(by_mode["auto"].feasible)
-        self.assertEqual(by_mode["auto"].reason, "Shared-auto service not verified for this journey.")
+        self.assertIn("outside the 950m audited shared-auto stand radius", by_mode["auto"].reason)
+        self.assertIn("Narkel Bagan", by_mode["auto"].reason)
 
         from fastapi import HTTPException
         with self.assertRaises(HTTPException) as ctx_bus:
@@ -495,23 +497,26 @@ class TestKolkataOneBackend(unittest.TestCase):
         loc_c = graph_engine.synthesize_dynamic_location("Near C", Coordinates(lat=22.5730, lng=88.4367), loc_id="loc_c")
         loc_far = graph_engine.synthesize_dynamic_location("Far Off", Coordinates(lat=22.6150, lng=88.3932), loc_id="loc_far")
 
+        auto_corridor_id = lambda h: next(lg["route_number"] for lg in h["legs"] if lg["mode"] == "auto")
+
         # 1. With allow_partially_verified=False, only strictly VERIFIED + ACTIVE forward match returns
         strict_hits = graph_engine.match_verified_auto_corridors(
             loc_a, loc_c, auto_dataset=sample_ds, allow_partially_verified=False
         )
         self.assertEqual(len(strict_hits), 1)
-        self.assertEqual(strict_hits[0]["route_id"], "auto_test_verified_auto_stand_a_stand_c")
+        self.assertRegex(strict_hits[0]["route_id"], r"^auto_direct_[0-9a-f]{12}$")
+        self.assertEqual(auto_corridor_id(strict_hits[0]), "test_verified_auto")
 
         # 2. Default matching surfaces VERIFIED and PARTIALLY_VERIFIED (distinguished by labels) while blocking UNVERIFIED/DISCONTINUED
         hits = graph_engine.match_verified_auto_corridors(loc_a, loc_c, auto_dataset=sample_ds)
-        route_ids = {h["route_id"] for h in hits}
-        self.assertIn("auto_test_verified_auto_stand_a_stand_c", route_ids)
-        self.assertIn("auto_test_partial_auto_stand_a_stand_c", route_ids)
-        self.assertNotIn("auto_test_unverified_auto_stand_a_stand_c", route_ids)
-        self.assertNotIn("auto_test_discontinued_auto_stand_a_stand_c", route_ids)
-        by_id = {h["route_id"]: h for h in hits}
-        self.assertEqual(by_id["auto_test_verified_auto_stand_a_stand_c"]["corridor_type"], "Confirmed Shared Auto")
-        self.assertEqual(by_id["auto_test_partial_auto_stand_a_stand_c"]["corridor_type"], "Partially Verified Shared Auto")
+        corridor_ids = {auto_corridor_id(h) for h in hits}
+        self.assertIn("test_verified_auto", corridor_ids)
+        self.assertIn("test_partial_auto", corridor_ids)
+        self.assertNotIn("test_unverified_auto", corridor_ids)
+        self.assertNotIn("test_discontinued_auto", corridor_ids)
+        by_corridor = {auto_corridor_id(h): h for h in hits}
+        self.assertEqual(by_corridor["test_verified_auto"]["corridor_type"], "Confirmed Shared Auto")
+        self.assertEqual(by_corridor["test_partial_auto"]["corridor_type"], "Partially Verified Shared Auto")
 
         # 3. Wrong direction (reversed C -> A on one-way A -> C corridor without bidirectional=True) must be rejected
         rev_hits = graph_engine.match_verified_auto_corridors(loc_c, loc_a, auto_dataset=sample_ds)
@@ -599,7 +604,10 @@ class TestKolkataOneBackend(unittest.TestCase):
         edge_hits = graph_engine.match_verified_auto_corridors(loc_1, loc_2, auto_dataset=edge_ds)
         self.assertEqual(len(edge_hits), 1)
         self.assertEqual(edge_hits[0]["fare_details"]["fare_type"], "unavailable")
-        self.assertEqual(edge_hits[0]["total_fare_inr"], 0.0)
+        self.assertIsNone(edge_hits[0]["total_fare_inr"])
+        self.assertIsNone(edge_hits[0]["fare_details"]["amount_inr"])
+        auto_leg = next(l for l in edge_hits[0]["legs"] if l["mode"] == "auto")
+        self.assertIsNone(auto_leg["fare_inr"])
 
         # F. Unavailable fare must NEVER be labeled 'Free' or 'Lowest fare (₹0)' in scoring or feasibility
         from services.jis_scorer import JISScoringEngine

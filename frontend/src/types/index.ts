@@ -86,16 +86,30 @@ export interface LocationItem {
   data_status: DataConfidence;
 }
 
+export type AvailabilityConfidence = 'HIGH' | 'MEDIUM' | 'LOW';
+export type FareConfidence = 'VERIFIED' | 'ESTIMATED' | 'UNAVAILABLE';
+export type CorridorVerificationStatus = 'VERIFIED' | 'PARTIALLY_VERIFIED' | 'UNVERIFIED' | 'NOT_APPLICABLE';
+
+export interface CoverageDiagnostic {
+  code: string;
+  message: string;
+  nearest_stand_name?: string | null;
+  nearest_stand_distance_m?: number | null;
+  radius_m?: number;
+}
+
 export type FareType = 'official' | 'calculated' | 'estimated' | 'live' | 'unavailable';
 
 export interface FareDetails {
-  amount_inr?: number;
-  fare_min_inr?: number;
-  fare_max_inr?: number;
+  amount_inr?: number | null;
+  fare_min_inr?: number | null;
+  fare_max_inr?: number | null;
   fare_type: FareType;
   pricing_source: string;
   fare_conditions: string;
   last_updated: string;
+  fare_confidence?: FareConfidence;
+  display_label?: string;
 }
 
 export type FeasibilityStatus =
@@ -127,7 +141,7 @@ export interface TransitLeg {
   from_coordinates: Coordinates;
   to_coordinates: Coordinates;
   duration_minutes: number;
-  fare_inr: number;
+  fare_inr: number | null;
   fare_details?: FareDetails;
   walking_meters: number;
   distance_meters?: number;
@@ -136,6 +150,10 @@ export interface TransitLeg {
   schedule_frequency_min: number;
   crowd_status: string;
   status_label: DataConfidence;
+  availability_confidence?: AvailabilityConfidence;
+  fare_confidence?: FareConfidence;
+  corridor_verification_status?: CorridorVerificationStatus;
+  warnings?: string[];
   geometry?: [number, number][];
   steps?: NavigationStep[];
   route_number?: string;
@@ -153,7 +171,7 @@ export interface JourneyOption {
   summary: string;
   primary_modes: string[];
   total_duration_minutes: number;
-  total_fare_inr: number;
+  total_fare_inr: number | null;
   fare_details?: FareDetails;
   total_walking_meters: number;
   total_distance_meters?: number;
@@ -169,9 +187,18 @@ export interface JourneyOption {
   corridor_type: string;
   environmental_impact: string;
   data_confidence: string;
+  explanation?: string;
+  is_direct_auto?: boolean;
+  availability_confidence?: AvailabilityConfidence;
+  fare_confidence?: FareConfidence;
+  corridor_verification_status?: CorridorVerificationStatus;
+  warnings?: string[];
 }
 
 export interface PlanJourneyResponse {
+  engine_version?: string;
+  dataset_version?: string;
+  diagnostics?: CoverageDiagnostic[];
   origin: LocationItem;
   destination: LocationItem;
   preference_applied: string;

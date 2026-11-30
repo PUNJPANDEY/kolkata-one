@@ -1,5 +1,5 @@
 """
-Pydantic schemas for KOLKATA ONE - Multimodal Urban Mobility Platform.
+Pydantic schemas for KOLKATA ONE v1.2.0 - Multimodal Urban Mobility Platform.
 TEAM AKYA | ONE CITY. CONNECTED MOVEMENT.
 """
 from typing import List, Optional, Dict, Any, Literal
@@ -14,7 +14,7 @@ class Coordinates(BaseModel):
 class SurroundingStop(BaseModel):
     id: str
     name: str
-    mode: str  # metro, bus, train, ferry, tram, auto, walking
+    mode: str
     distance_meters: int
     walking_min: int
     description: Optional[str] = None
@@ -25,16 +25,16 @@ class AccessibilityInfo(BaseModel):
     tactile_paths: bool = False
     elevator_present: bool = True
     escalators: bool = True
-    crowd_index: str = "Moderate"  # Low, Moderate, High, Severe
-    data_confidence: str = "VERIFIED"  # VERIFIED, ESTIMATED, SIMULATED
+    crowd_index: str = "Moderate"
+    data_confidence: str = "VERIFIED"
 
 
 class Location(BaseModel):
     id: str
     name: str
-    category: str  # railway_terminal, metro_station, ferry_ghat, bus_terminal, transit_hub, tech_park, commercial_hub, landmark
+    category: str
     coordinates: Coordinates
-    zone: str  # Howrah, Central Kolkata, Salt Lake, North Kolkata, South Kolkata, Riverfront
+    zone: str
     description: str
     available_modes: List[str]
     nearby_landmarks: List[str]
@@ -56,7 +56,7 @@ class DynamicPointInput(BaseModel):
     name: str
     coordinates: Coordinates
     zone: Optional[str] = "Kolkata Metropolitan"
-    source: str = "geocoded"  # verified_hub, geocoded, map_pick, gps, coordinates
+    source: str = "geocoded"
 
 
 class PlanJourneyRequest(BaseModel):
@@ -64,10 +64,11 @@ class PlanJourneyRequest(BaseModel):
     destination_id: Optional[str] = None
     origin: Optional[DynamicPointInput] = None
     destination: Optional[DynamicPointInput] = None
-    preference: str = "Best Overall"  # Fastest, Cheapest, Least Walking, Fewest Transfers, Best Overall
+    preference: str = "Best Overall"
     departure_time: Optional[str] = "09:00"
     accessibility_needed: Optional[bool] = False
     allowed_modes: Optional[List[str]] = None
+    max_walk_m: Optional[int] = Field(default=950, ge=100, le=2000)
 
 
 class FareDetails(BaseModel):
@@ -77,7 +78,9 @@ class FareDetails(BaseModel):
     fare_type: Literal["official", "calculated", "estimated", "live", "unavailable"] = "estimated"
     pricing_source: str = "Estimated Corridor Tariff"
     fare_conditions: str = "Subject to standard transit conditions"
-    last_updated: str = "2025-2026 Tariff Schedule"
+    last_updated: str = "2026-11-30"
+    fare_confidence: Optional[Literal["VERIFIED", "ESTIMATED", "UNAVAILABLE"]] = None
+    display_label: Optional[str] = None
 
 
 class ModeFeasibilityItem(BaseModel):
@@ -99,16 +102,24 @@ class ModeFeasibilityItem(BaseModel):
     estimated_duration_min: Optional[int] = None
 
 
+class CoverageDiagnostic(BaseModel):
+    code: str
+    message: str
+    nearest_stand_name: Optional[str] = None
+    nearest_stand_distance_m: Optional[int] = None
+    radius_m: int = 950
+
+
 class TransitLeg(BaseModel):
     leg_id: str
-    mode: str  # metro, bus, train, ferry, tram, auto, taxi, walking
-    line_name: str  # e.g. "Green Line Metro (East-West)", "Route 215A Bus", "Hooghly Ferry Service"
+    mode: str
+    line_name: str
     from_stop: str
     to_stop: str
     from_coordinates: Coordinates
     to_coordinates: Coordinates
     duration_minutes: int
-    fare_inr: float
+    fare_inr: Optional[float] = None
     fare_details: Optional[FareDetails] = None
     walking_meters: int = 0
     distance_meters: int = 0
@@ -117,7 +128,13 @@ class TransitLeg(BaseModel):
     schedule_frequency_min: int = 10
     crowd_status: str = "Moderate"
     status_label: Literal["VERIFIED", "ESTIMATED", "SIMULATED", "UNAVAILABLE"] = "VERIFIED"
-    geometry: Optional[List[List[float]]] = None  # [[lat, lng], ...]
+    availability_confidence: Optional[Literal["HIGH", "MEDIUM", "LOW"]] = None
+    fare_confidence: Optional[Literal["VERIFIED", "ESTIMATED", "UNAVAILABLE"]] = None
+    corridor_verification_status: Optional[
+        Literal["VERIFIED", "PARTIALLY_VERIFIED", "UNVERIFIED", "NOT_APPLICABLE"]
+    ] = None
+    warnings: List[str] = []
+    geometry: Optional[List[List[float]]] = None
     icon: Optional[str] = None
     route_number: Optional[str] = None
     direction: Optional[str] = None
@@ -132,9 +149,10 @@ class JourneyOption(BaseModel):
     route_id: str
     title: str
     summary: str
+    explanation: Optional[str] = None
     primary_modes: List[str]
     total_duration_minutes: int
-    total_fare_inr: float
+    total_fare_inr: Optional[float] = None
     fare_details: Optional[FareDetails] = None
     total_walking_meters: int
     total_distance_meters: int = 0
@@ -142,6 +160,7 @@ class JourneyOption(BaseModel):
     jis_score: float = Field(..., description="Journey Intelligence Score out of 100")
     rank: int
     is_recommended: bool = False
+    is_direct_auto: bool = False
     recommendation_reason: str
     advantages: List[str]
     disadvantages: List[str]
@@ -150,9 +169,17 @@ class JourneyOption(BaseModel):
     corridor_type: str = "Multimodal Transit"
     environmental_impact: str = "Low Carbon (Electric Transit)"
     data_confidence: str = "VERIFIED (Metro/Ferry) & ESTIMATED (Traffic)"
+    availability_confidence: Optional[Literal["HIGH", "MEDIUM", "LOW"]] = None
+    fare_confidence: Optional[Literal["VERIFIED", "ESTIMATED", "UNAVAILABLE"]] = None
+    corridor_verification_status: Optional[
+        Literal["VERIFIED", "PARTIALLY_VERIFIED", "UNVERIFIED", "NOT_APPLICABLE"]
+    ] = None
+    warnings: List[str] = []
 
 
 class PlanJourneyResponse(BaseModel):
+    engine_version: str = "1.2.0"
+    dataset_version: str = "2026-11-29"
     origin: Location
     destination: Location
     preference_applied: str
@@ -161,6 +188,7 @@ class PlanJourneyResponse(BaseModel):
     executive_explanation: str
     options: List[JourneyOption]
     mode_feasibility: List[ModeFeasibilityItem] = []
+    diagnostics: List[CoverageDiagnostic] = []
     nearby_origin_feeder: List[SurroundingStop]
     nearby_destination_feeder: List[SurroundingStop]
     timestamp: str
@@ -173,7 +201,7 @@ class CorridorMetric(BaseModel):
     daily_commuters_est: int
     avg_travel_time_min: int
     avg_transfers: float
-    bottleneck_score: int  # 1-100
+    bottleneck_score: int
     primary_challenge: str
     recommended_intervention: str
 

@@ -2,6 +2,27 @@
 
 All notable changes to **Kolkata One** by **Team AKYA** are documented in this file.
 
+## [1.2.0] - 2026-11-30
+### Added
+- **Authoritative Modular Shared-Auto Routing Package (`backend/services/routing/`)**: Rebuilt shared-auto discovery into dedicated single-responsibility modules (`models.py`, `geo.py`, `normalization.py`, `graph_loader.py`, `stand_discovery.py`, `corridor_matcher.py`, `fare_confidence.py`, `generators.py`, `validator.py`, `dedup_ranker.py`, `engine.py`).
+- **Server-Side Netlify Routing Parity (`frontend/netlify/functions/routing/`)**: Moved server-side TypeScript routing out of the browser bundle into Netlify Functions (`sharedAutoEngine.ts` + `multimodalEngine.ts`), keeping production Netlify and Capacitor builds 100% functional with zero paid APIs or assumed external FastAPI hosts.
+- **v1.2.0 API Endpoint & Coverage Diagnostics**: Added `POST /api/v1.2/journeys/plan` (preserving `/api/journeys/plan`) with `engine_version`, `dataset_version`, independent `availability_confidence` / `fare_confidence` / `corridor_verification_status`, `warnings`, `is_direct_auto`, and `diagnostics`.
+- **Map Independence Isolation**: Added `MapErrorBoundary` around `MapComponent` so routing and journey cards continue working even if MapLibre/WebGL/tiles fail.
+- **Regression Tests**: Added `backend/tests/test_routing_v120.py` (14 passing backend tests covering all 8 required fixtures, 950m boundaries, multimodal symmetry, unverified rejection, decoupled confidence, and failure handling) and `frontend/src/__tests__/routingV120.test.ts`.
+
+### Changed
+- **Thin Frontend Routing Client**: Replaced the 2,799-line browser routing engine in `frontend/src/services/routingService.ts` with a ~175-line validated API client preserving `26fac4b` Capacitor native API routing.
+- **Decoupled UI Badges & Warnings**: Updated `DataConfidenceBadge.tsx`, `JourneyCard.tsx`, `JourneyDetailsModal.tsx`, `fareUtils.ts`, and `JourneyPlannerPage.tsx` to render route availability confidence, fare confidence, warnings, and coverage notices independently.
+- **Version Metadata**: Updated application version to `1.2.0` (`versionCode 6` on Android, preserving `applicationId "com.teamakya.kolkataone"` and signing configs; updated PWA Service Worker cache to `kolkata-one-shell-v1.2.0` while preserving `26fac4b` precache entries).
+
+### Fixed
+- Fixed `Metro -> Auto` suppression when `Auto -> Metro` candidates were present.
+- Fixed single-candidate `Auto + Metro` bottleneck by retaining top distinct interchange hubs.
+- Fixed blanket `Auto + Bus` / `Bus + Auto` suppression while blocking redundant `Auto -> same direct bus` transfers (verified on `Narkel Bagan -> Howrah`).
+- Fixed unavailable fare scoring neutrality in `backend/services/jis_scorer.py` so valid routes with unknown fares are never suppressed or shown as `₹0`/`Free`.
+
+---
+
 ## [1.1.3] - 2026-11-30
 
 ### Fixed

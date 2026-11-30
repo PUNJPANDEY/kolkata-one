@@ -8,6 +8,7 @@ import {
   Navigation,
 } from 'lucide-react';
 import { JourneyOption } from '../types';
+import { formatJourneyFareDisplay } from '../services/fareUtils';
 
 interface RecommendationBannerProps {
   recommendedOption: JourneyOption;
@@ -21,10 +22,7 @@ export const RecommendationBanner: React.FC<RecommendationBannerProps> = ({
   onStartNavigation,
 }) => {
   const fd = recommendedOption.fare_details;
-  const fareDisplay =
-    fd?.fare_min_inr && fd?.fare_max_inr && recommendedOption.primary_modes.includes('taxi')
-      ? `₹${Math.round(fd.fare_min_inr)}–₹${Math.round(fd.fare_max_inr)}`
-      : `₹${recommendedOption.total_fare_inr}`;
+  const fareDisplay = formatJourneyFareDisplay(recommendedOption);
 
   return (
     <div

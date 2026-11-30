@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { Coordinates, JourneyOption, LocationItem } from '../types';
 import { getModeConfig } from '../services/transportModes';
+import { formatLegFareDisplay } from '../services/fareUtils';
 import { useKolkataTheme } from '../context/themeCore';
 import {
   buildRasterFallbackStyle,
@@ -226,6 +227,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({
             toStop: leg.to_stop,
             durationMin: leg.duration_minutes,
             fareInr: leg.fare_inr,
+            fareDisplay: formatLegFareDisplay(leg),
             modeColor: modeCfg.color,
             alignmentLabel,
             dashed,
@@ -666,7 +668,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({
         `<div style="font-size:12px;">
           <div style="font-weight:700;">Leg ${escapeHtml(String(p.legNumber || ''))}: ${escapeHtml(String(p.lineName || ''))}</div>
           <div style="opacity:0.85;font-size:11px;">${escapeHtml(String(p.fromStop || ''))} → ${escapeHtml(String(p.toStop || ''))}</div>
-          <div style="margin-top:4px;font-weight:700;">${escapeHtml(String(p.durationMin || ''))} min • ₹${escapeHtml(String(p.fareInr || ''))}</div>
+          <div style="margin-top:4px;font-weight:700;">${escapeHtml(String(p.durationMin || ''))} min • ${escapeHtml(String(p.fareDisplay || 'Fare Unavailable'))}</div>
           <div style="margin-top:3px;font-size:10px;opacity:0.75;">${escapeHtml(String(p.alignmentLabel || ''))}</div>
         </div>`
       );

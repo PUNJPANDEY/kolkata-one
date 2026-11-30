@@ -4,7 +4,7 @@
   <h1>Kolkata One</h1>
   <p><strong>One City. Connected Movement.</strong><br/>Smart Multimodal Urban Mobility Platform for Kolkata &amp; Howrah by <strong>Team AKYA</strong></p>
 
-  🌐 **Live Website:** https://kolkata-one.netlify.app/ &nbsp;|&nbsp; 📱 **Android APK (v1.1.3):** [Download KolkataOne-v1.1.3.apk](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.1.3/KolkataOne-v1.1.3.apk) &nbsp;|&nbsp; 📋 [Changelog](CHANGELOG.md)
+  🌐 **Live Website:** https://kolkata-one.netlify.app/ &nbsp;|&nbsp; 📱 **Android APK (v1.2.0):** [Download KolkataOne-v1.2.0.apk](https://github.com/PUNJPANDEY/kolkata-one/releases/download/v1.2.0/KolkataOne-v1.2.0.apk) &nbsp;|&nbsp; 📋 [Changelog](CHANGELOG.md)
 </div>
 
 ---

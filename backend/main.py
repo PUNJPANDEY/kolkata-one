@@ -31,7 +31,7 @@ from services.mobility_insights import get_city_mobility_insights
 app = FastAPI(
     title="KOLKATA ONE API",
     description="Multimodal Urban Mobility Intelligence Platform for Kolkata. Team AKYA.",
-    version="2.0.0"
+    version="1.2.0"
 )
 
 # CORS setup for seamless React integration
@@ -55,6 +55,8 @@ def health_check():
         "team": "AKYA",
         "tagline": "ONE CITY. CONNECTED MOVEMENT.",
         "active_locations_count": len(LOCATIONS_DB),
+        "engine_version": "1.2.0",
+        "dataset_version": graph_engine.auto_engine.graph.dataset_version,
         "dynamic_geocoding_enabled": True,
         "timestamp": datetime.now().isoformat()
     }
@@ -257,6 +259,7 @@ def plan_journey(req: PlanJourneyRequest):
         origin_loc=origin_loc,
         dest_loc=dest_loc,
         allowed_modes=None,
+        max_stand_walk_m=float(req.max_walk_m or 950),
     )
     feasibility = graph_engine.evaluate_mode_feasibility(origin_loc, dest_loc, all_raw_routes)
 
@@ -283,6 +286,8 @@ def plan_journey(req: PlanJourneyRequest):
     recommended_id = scored_options[0].route_id if scored_options else ""
 
     return PlanJourneyResponse(
+        engine_version="1.2.0",
+        dataset_version=graph_engine.auto_engine.graph.dataset_version,
         origin=origin_loc,
         destination=dest_loc,
         preference_applied=req.preference,
@@ -291,10 +296,62 @@ def plan_journey(req: PlanJourneyRequest):
         executive_explanation=exec_summary,
         options=scored_options,
         mode_feasibility=feasibility,
+        diagnostics=list(graph_engine.last_auto_diagnostics),
         nearby_origin_feeder=origin_feeders,
         nearby_destination_feeder=dest_feeders,
         timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     )
+
+
+@app.post("/api/v1.2/journeys/plan", response_model=PlanJourneyResponse)
+def plan_journey_v120(req: PlanJourneyRequest):
+    """
+    v1.2.0 structured journey planning endpoint: returns 200 OK with empty options[]
+    and structured coverage diagnostics when no routes match the requested mode filter.
+    """
+    try:
+        return plan_journey(req)
+    except HTTPException as exc:
+        if exc.status_code != 404:
+            raise
+        origin_loc = (
+            LOCATIONS_DB[req.origin.id]
+            if (req.origin and req.origin.id in LOCATIONS_DB)
+            else (
+                graph_engine.synthesize_dynamic_location(req.origin.name, req.origin.coordinates, req.origin.zone or "Custom", req.origin.id, req.origin.source)
+                if req.origin
+                else get_location_by_id(req.origin_id or "")
+            )
+        )
+        dest_loc = (
+            LOCATIONS_DB[req.destination.id]
+            if (req.destination and req.destination.id in LOCATIONS_DB)
+            else (
+                graph_engine.synthesize_dynamic_location(req.destination.name, req.destination.coordinates, req.destination.zone or "Custom", req.destination.id, req.destination.source)
+                if req.destination
+                else get_location_by_id(req.destination_id or "")
+            )
+        )
+        all_raw_routes = graph_engine.find_dynamic_journeys(
+            origin_loc=origin_loc, dest_loc=dest_loc, allowed_modes=None, max_stand_walk_m=float(req.max_walk_m or 950)
+        )
+        feasibility = graph_engine.evaluate_mode_feasibility(origin_loc, dest_loc, all_raw_routes)
+        return PlanJourneyResponse(
+            engine_version="1.2.0",
+            dataset_version=graph_engine.auto_engine.graph.dataset_version,
+            origin=origin_loc,
+            destination=dest_loc,
+            preference_applied=req.preference,
+            total_options_found=0,
+            recommended_route_id="",
+            executive_explanation=str(exc.detail),
+            options=[],
+            mode_feasibility=feasibility,
+            diagnostics=list(graph_engine.last_auto_diagnostics),
+            nearby_origin_feeder=graph_engine.build_surrounding_from_coords(origin_loc.coordinates),
+            nearby_destination_feeder=graph_engine.build_surrounding_from_coords(dest_loc.coordinates),
+            timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        )
 
 
 @app.get("/api/mobility-insights", response_model=MobilityInsightsResponse)
